@@ -67,13 +67,25 @@ jobs:
           echo "EXIT_CODE=$EC" >> /tmp/pytest.log
           cat /tmp/pytest.log
           if [ $EC -ne 0 ]; then
-            cp /tmp/pytest.log /tmp/ci_failure.txt
-            cd "${{ github.workspace }}"
-            git config user.name "ci-bot"
-            git config user.email "ci-bot@users.noreply.github.com"
-            cp /tmp/pytest.log ./ci_failure.txt
-            git add ci_failure.txt
-            git commit -m "ci: capture failing pytest output" || true
-            git push origin HEAD:main || true
+            {
+              echo '## Pytest failure'
+              echo '```'
+              cat /tmp/pytest.log
+              echo '```'
+            } > /tmp/issue_body.txt
           fi
+          echo "EC=$EC" > /tmp/ec.txt
           exit $EC
+      - name: Open issue with failure (if failed)
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('/tmp/issue_body.txt','utf8').slice(0,60000);
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'CI pytest failure',
+              body: body
+            });
