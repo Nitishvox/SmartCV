@@ -19,6 +19,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { ResumeCanvas } from "@/components/ResumeCanvas";
 import { AIBuilderPanel } from "@/components/builder/AIBuilderPanel";
+import { CommandBar } from "@/components/builder/CommandBar";
 import { ContentPanel } from "@/components/builder/ContentPanel";
 import { CoverLetterPanel } from "@/components/builder/CoverLetterPanel";
 import { DesignPanel } from "@/components/builder/DesignPanel";
@@ -35,6 +36,7 @@ import {
   getTemplate,
   normalizeDesign,
   resolveTemplateId,
+  type Density,
   type DesignSettings,
   type SectionId,
 } from "@/lib/templates";
@@ -44,6 +46,8 @@ import {
   SAMPLE_JD,
   uid,
   type AIBuilderMessage,
+  type AICommandAction,
+  type AICommandResult,
   type AgentResult,
   type BulletSuggestion,
   type CoverLetterResult,
@@ -63,7 +67,17 @@ type Tab =
   | "ai"
   | "overleaf"
   | "settings";
-type Busy = "tailor" | "score" | "fetch" | "pdf" | "import" | "cover" | "latex" | "ai" | null;
+type Busy =
+  | "tailor"
+  | "score"
+  | "fetch"
+  | "pdf"
+  | "import"
+  | "cover"
+  | "latex"
+  | "ai"
+  | "command"
+  | null;
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "content", label: "Content", icon: PenLine },
@@ -88,6 +102,9 @@ export default function BuilderPage() {
   const [template, setTemplate] = useState<string>(DEFAULT_TEMPLATE_ID);
   const [design, setDesign] = useState<DesignSettings>(DEFAULT_DESIGN);
   const [aiMessages, setAiMessages] = useState<AIBuilderMessage[]>([]);
+  const [command, setCommand] = useState("");
+  const [commandResult, setCommandResult] = useState<AICommandResult | null>(null);
+  const [appliedActions, setAppliedActions] = useState<number[]>([]);
   const [tab, setTab] = useState<Tab>("content");
   const [showPreviewMobile, setShowPreviewMobile] = useState(false);
 
@@ -246,6 +263,89 @@ export default function BuilderPage() {
     } finally {
       setBusy(null);
     }
+  }
+
+  async function runCommand() {
+    const text = command.trim();
+    if (!text) return;
+    setBusy("command");
+    setError("");
+    try {
+      const res = await api.aiCommand(resume, text, jd, design, model, groqKey || undefined);
+      setCommandResult(res);
+      setAppliedActions([]);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // A command only proposes edits. Each one lands here, and only when you apply it.
+  function applyAction(action: AICommandAction, index: number) {
+    switch (action.kind) {
+      case "summary":
+        patch({ summary: action.text });
+        break;
+      case "title":
+        patch({ title: action.text });
+        break;
+      case "contact":
+        if (["linkedin", "email", "phone", "location"].includes(action.field)) {
+          patch({ [action.field]: action.text } as Partial<Resume>);
+        }
+        break;
+      case "skills":
+        setResume((r) => {
+          const have = new Set(r.skills.map((s) => s.toLowerCase().trim()));
+          const add = action.items.filter((s) => !have.has(s.toLowerCase().trim()));
+          return { ...r, skills: [...r.skills, ...add] };
+        });
+        break;
+      case "bullet":
+        setResume((r) => ({
+          ...r,
+          experience: r.experience.map((e, ei) => {
+            if (ei !== action.exp_index) return e;
+            const bullets =
+              action.bullet_index >= 0
+                ? e.bullets.map((b, bi) => (bi === action.bullet_index ? action.text : b))
+                : [...e.bullets, action.text];
+            return { ...e, bullets };
+          }),
+        }));
+        break;
+      case "section_order":
+        setDesign((d) => ({
+          ...d,
+          sectionOrder: normalizeDesign({ ...d, sectionOrder: action.order as SectionId[] })
+            .sectionOrder,
+        }));
+        break;
+      case "hidden_sections":
+        setDesign((d) => ({ ...d, hiddenSections: action.hidden as SectionId[] }));
+        break;
+      case "density":
+        setDesign((d) => ({ ...d, density: action.value as Density }));
+        break;
+      case "font":
+        setDesign((d) => ({ ...d, font: action.value as DesignSettings["font"] }));
+        break;
+      case "heading":
+        setDesign((d) => ({ ...d, heading: action.value as DesignSettings["heading"] }));
+        break;
+      case "accent":
+        setDesign((d) => ({ ...d, accent: action.value }));
+        break;
+    }
+    setAppliedActions((a) => (a.includes(index) ? a : [...a, index]));
+  }
+
+  function applyAllActions() {
+    if (!commandResult) return;
+    commandResult.actions.forEach((action, index) => {
+      if (!appliedActions.includes(index)) applyAction(action, index);
+    });
   }
 
   const patchExperience = (id: string, p: Partial<Experience>) =>
@@ -607,6 +707,8 @@ export default function BuilderPage() {
     setCover(null);
     setLatex(null);
     setAiMessages([]);
+    setCommandResult(null);
+    setAppliedActions([]);
     setImportNote("");
     setImportWarnings([]);
   }
@@ -659,6 +761,22 @@ export default function BuilderPage() {
         <aside
           className={`${showPreviewMobile ? "hidden" : "flex"} min-h-0 w-full shrink-0 flex-col border-r border-line bg-white md:flex md:w-[440px] lg:w-[480px]`}
         >
+          <CommandBar
+            command={command}
+            onCommandChange={setCommand}
+            busy={busy === "command"}
+            result={commandResult}
+            applied={appliedActions}
+            hasKey={Boolean(groqKey)}
+            onRun={() => void runCommand()}
+            onApply={applyAction}
+            onApplyAll={applyAllActions}
+            onDismiss={() => {
+              setCommandResult(null);
+              setAppliedActions([]);
+            }}
+          />
+
           <div
             role="tablist"
             aria-label="Builder sections"

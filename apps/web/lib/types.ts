@@ -103,6 +103,41 @@ export interface AIBuilderResult {
   warnings: string[];
 }
 
+export type AICommandKind =
+  | "summary"
+  | "title"
+  | "contact"
+  | "skills"
+  | "bullet"
+  | "section_order"
+  | "hidden_sections"
+  | "density"
+  | "font"
+  | "heading"
+  | "accent";
+
+export interface AICommandAction {
+  kind: AICommandKind;
+  label: string;
+  text: string;
+  field: string;
+  items: string[];
+  exp_index: number;
+  bullet_index: number;
+  order: string[];
+  hidden: string[];
+  value: string;
+  flagged: boolean;
+  notes: string[];
+}
+
+export interface AICommandResult {
+  reply: string;
+  actions: AICommandAction[];
+  mode: "groq" | "local-fallback";
+  warnings: string[];
+}
+
 export const GROQ_MODELS = [
   "qwen/qwen3.8-27b",
   "openai/gpt-oss-120b",

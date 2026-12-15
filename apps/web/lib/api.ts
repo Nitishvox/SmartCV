@@ -1,6 +1,8 @@
+import type { DesignSettings } from "./templates";
 import type {
   AIBuilderMessage,
   AIBuilderResult,
+  AICommandResult,
   AgentResult,
   CoverLetterResult,
   ImportResult,
@@ -52,6 +54,30 @@ export const api = {
       resume,
       job_description: jd,
       messages,
+      model,
+      groq_api_key: key || null,
+    }),
+
+  aiCommand: (
+    resume: Resume,
+    command: string,
+    jd: string,
+    design: DesignSettings,
+    model: string,
+    key?: string,
+  ) =>
+    post<AICommandResult>("/api/ai-command", {
+      resume,
+      command,
+      job_description: jd,
+      design: {
+        section_order: design.sectionOrder,
+        hidden_sections: design.hiddenSections,
+        density: design.density,
+        font: design.font,
+        heading: design.heading,
+        accent: design.accent,
+      },
       model,
       groq_api_key: key || null,
     }),

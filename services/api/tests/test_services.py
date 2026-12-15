@@ -1,9 +1,10 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.models import AIBuilderMessage, DEFAULT_MODEL, Education, Experience, Resume
+from app.models import AIBuilderMessage, DEFAULT_MODEL, DesignState, Education, Experience, Resume
 from app.services import ats, safety
 from app.services.ai_builder import chat_with_builder
+from app.services.ai_command import _sanitize, _with_mechanical, run_command
 from app.services.cover_letter import write_cover_letter
 from app.services.import_parser import parse_resume_text
 from app.services.latex_export import escape_latex, resume_to_latex
@@ -323,3 +324,110 @@ def test_api_ai_builder_endpoint(monkeypatch):
 def test_api_ai_builder_needs_jd():
     res = client.post("/api/ai-builder", json={"resume": sample_resume().model_dump(), "messages": []})
     assert res.status_code == 422
+
+
+def test_ai_command_local_fills_page_from_resume_facts(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    r = sample_resume()
+    r.summary = ""
+    result = run_command(r, PASTED_JD, "fill my page", DesignState(), DEFAULT_MODEL, api_key=None)
+    assert result.mode == "local-fallback"
+    kinds = [a.kind for a in result.actions]
+    assert "summary" in kinds and "skills" in kinds
+    summary = next(a for a in result.actions if a.kind == "summary")
+    assert summary.text.startswith("Backend Engineer with hands-on work in Python")
+    skills = next(a for a in result.actions if a.kind == "skills")
+    # Only skills the resume text already shows — never the JD's missing ones.
+    assert "rest api" in skills.items
+    assert "kubernetes" not in skills.items
+    assert "aws" not in skills.items
+
+
+def test_ai_command_local_moves_and_hides_sections(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    moved = run_command(sample_resume(), "", "move education up", DesignState(), DEFAULT_MODEL, None)
+    order = next(a for a in moved.actions if a.kind == "section_order")
+    assert order.order == ["summary", "skills", "education", "experience"]
+
+    hidden = run_command(sample_resume(), "", "hide summary", DesignState(), DEFAULT_MODEL, None)
+    action = next(a for a in hidden.actions if a.kind == "hidden_sections")
+    assert action.hidden == ["summary"]
+
+
+def test_ai_command_local_one_page_sets_compact_density(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    result = run_command(sample_resume(), "", "make it one page", DesignState(), DEFAULT_MODEL, None)
+    density = next(a for a in result.actions if a.kind == "density")
+    assert density.value == "compact"
+
+
+def test_ai_command_local_asks_for_links_instead_of_guessing(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    result = run_command(sample_resume(), "", "add my links", DesignState(), DEFAULT_MODEL, None)
+    assert result.actions == []
+    assert "AI Builder" in result.reply
+
+
+def test_ai_command_sanitize_drops_skills_not_on_resume():
+    actions, warnings = _sanitize(
+        [{"kind": "skills", "items": ["Kubernetes", "REST API"]}], sample_resume(), DesignState())
+    assert actions[0].items == ["REST API"]
+    assert any("Kubernetes" in w for w in warnings)
+
+
+def test_ai_command_sanitize_flags_invented_numbers():
+    actions, _ = _sanitize(
+        [{"kind": "summary", "text": "Backend engineer who cut costs by 40%."}],
+        sample_resume(), DesignState())
+    assert actions[0].flagged is True
+    assert actions[0].notes
+
+
+def test_api_ai_command_endpoint(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    res = client.post("/api/ai-command", json={
+        "resume": sample_resume().model_dump(),
+        "command": "move education up",
+        "design": {"section_order": ["summary", "skills", "experience", "education"]},
+    })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["mode"] == "local-fallback"
+    assert data["actions"][0]["kind"] == "section_order"
+    assert data["actions"][0]["order"][2] == "education"
+
+
+def test_api_ai_command_needs_a_command():
+    res = client.post("/api/ai-command", json={"resume": sample_resume().model_dump(), "command": "  "})
+    assert res.status_code == 422
+
+
+def test_ai_command_keeps_rule_based_edits_the_model_skips(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    local = run_command(sample_resume(), "", "move education up", DesignState(), DEFAULT_MODEL, None)
+    merged = _with_mechanical([], local)
+    assert [a.kind for a in merged] == ["section_order"]
+    # A model action of the same kind is never duplicated.
+    assert len(_with_mechanical(list(merged), local)) == 1
+
+
+def test_ai_command_sanitize_skips_skills_already_listed():
+    actions, warnings = _sanitize(
+        [{"kind": "skills", "items": ["Python", "Kubernetes"]}], sample_resume(), DesignState())
+    assert actions == []
+    assert any("Kubernetes" in w for w in warnings)
+
+
+def test_ai_command_sanitize_drops_unchanged_summary():
+    r = sample_resume()
+    actions, _ = _sanitize([{"kind": "summary", "text": r.summary}], r, DesignState())
+    assert actions == []
+
+
+def test_ai_command_fill_page_tightens_spacing(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    r = sample_resume()
+    r.summary = ""
+    result = run_command(r, "", "fill my page", DesignState(), DEFAULT_MODEL, None)
+    density = next(a for a in result.actions if a.kind == "density")
+    assert density.value == "compact"

@@ -10,13 +10,15 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from pypdf import PdfReader
 
 from ..models import (
-    AIBuilderRequest, AIBuilderResult, AgentResult, CoverLetterRequest,
-    CoverLetterResult, ImportResult, ImportTextRequest, LatexExportResult,
-    LatexRequest, ScoreRequest, TailorRequest, UrlRequest, Resume,
+    AIBuilderRequest, AIBuilderResult, AICommandRequest, AICommandResult,
+    AgentResult, CoverLetterRequest, CoverLetterResult, ImportResult,
+    ImportTextRequest, LatexExportResult, LatexRequest, ScoreRequest,
+    TailorRequest, UrlRequest, Resume,
 )
 from ..services import ats
 from ..services.agent import run_agent, structure_resume
 from ..services.ai_builder import chat_with_builder
+from ..services.ai_command import run_command
 from ..services.cover_letter import write_cover_letter
 from ..services.latex_export import export_filename, resume_to_latex
 
@@ -77,6 +79,19 @@ def ai_builder(req: AIBuilderRequest):
         raise HTTPException(422, "Add or import a resume first — the AI Builder reads your resume.")
     messages = [m for m in req.messages if m.content.strip()][-16:]
     return chat_with_builder(r, req.job_description, messages, req.model, req.groq_api_key)
+
+
+@router.post("/ai-command", response_model=AICommandResult)
+def ai_command(req: AICommandRequest):
+    """One plain command ("fill my page", "move education up") becomes a list
+    of reviewable edits. Nothing is applied here — the browser asks first."""
+    if not req.command.strip():
+        raise HTTPException(422, "Type a command first, for example “fill my page” or “move education up”.")
+    r = req.resume
+    if not (r.name.strip() or r.skills or r.experience or r.summary.strip()):
+        raise HTTPException(422, "Add or import a resume first — commands read your resume.")
+    return run_command(r, req.job_description, req.command.strip(), req.design,
+                       req.model, req.groq_api_key)
 
 
 @router.post("/export-latex", response_model=LatexExportResult)

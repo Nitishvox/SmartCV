@@ -42,6 +42,11 @@ Other deliberate choices:
   (LinkedIn, GitHub, portfolio), then drafts bullet descriptions from your answers. Without a
   Groq key the built-in coach asks the same questions and drafts only from your own words. The
   agent never invents metrics, tools or links.
+- **AI command bar** — type one command at the top of the builder and the agent turns it into
+  reviewable edits: "fill my page", "write my summary", "add skills I already use", "make it one
+  page", "move education up", "hide summary", "use a navy accent". Each edit shows a preview and
+  an **Apply** button; nothing changes until you apply it. Skills are kept only when your resume
+  text already shows them, and new numbers or names are flagged before you apply.
 - **ATS job description paste test** — paste a posting in the Scores tab. SmartCV reads the job
   title, seniority, years asked, required skills and nice-to-have skills (before/after the
   "Preferred / Nice to have" heading), then shows matched and missing keywords with the weighted
@@ -109,8 +114,9 @@ npm run dev
 
 Open http://localhost:3000 → **Open the builder**.
 
-Optional: set `GROQ_API_KEY` in `services/api/.env`, or paste a key in the builder's **Settings**
-tab (stored only in your browser, sent per request).
+Optional: set `GROQ_API_KEY` in `services/api/.env` (gitignored), or paste a key in the builder's
+**Settings** tab (stored only in your browser, sent per request). With a server key set, the
+builder uses it for every AI call and you do not need to paste one.
 
 ### Environment variables
 
@@ -160,6 +166,7 @@ cd apps/web && npm run typecheck && npm run build
 | `POST` | `/api/score` | Format Score + optional Job Match Score (JD profile included) |
 | `POST` | `/api/export-latex` | Overleaf-ready `.tex` file built from the resume |
 | `POST` | `/api/ai-builder` | AI Builder chat: questions, links prompt and draft descriptions |
+| `POST` | `/api/ai-command` | One command → reviewable edits (summary, skills, bullets, order, style) |
 | `POST` | `/api/cover-letter` | Grounded cover letter draft |
 | `POST` | `/api/parse-pdf` | Parser X-Ray: raw extracted PDF text |
 | `POST` | `/api/fetch-jd` | Best-effort fetch + strip of a posting URL |

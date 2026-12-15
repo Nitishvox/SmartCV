@@ -131,6 +131,50 @@ class AIBuilderResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class DesignState(BaseModel):
+    """The browser's current design settings, sent so commands can edit them."""
+    section_order: list[str] = Field(
+        default_factory=lambda: ["summary", "skills", "experience", "education"])
+    hidden_sections: list[str] = Field(default_factory=list)
+    density: str = "normal"
+    font: str = "auto"
+    heading: str = "auto"
+    accent: str = "auto"
+
+
+class AICommandAction(BaseModel):
+    """One reviewable edit. The browser applies it only when the user says so."""
+    kind: str  # summary | title | contact | skills | bullet | section_order |
+    #            hidden_sections | density | font | heading | accent
+    label: str = ""
+    text: str = ""
+    field: str = ""  # contact field: linkedin | email | phone | location
+    items: list[str] = Field(default_factory=list)
+    exp_index: int = -1
+    bullet_index: int = -1  # -1 means add a new bullet
+    order: list[str] = Field(default_factory=list)
+    hidden: list[str] = Field(default_factory=list)
+    value: str = ""
+    flagged: bool = False
+    notes: list[str] = Field(default_factory=list)
+
+
+class AICommandRequest(BaseModel):
+    resume: Resume
+    command: str = ""
+    job_description: str = ""
+    design: DesignState = Field(default_factory=DesignState)
+    model: str = DEFAULT_MODEL
+    groq_api_key: Optional[str] = None
+
+
+class AICommandResult(BaseModel):
+    reply: str = ""
+    actions: list[AICommandAction] = Field(default_factory=list)
+    mode: str = "local-fallback"  # groq | local-fallback
+    warnings: list[str] = Field(default_factory=list)
+
+
 class LatexRequest(BaseModel):
     resume: Resume
 
