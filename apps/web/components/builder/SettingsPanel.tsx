@@ -1,15 +1,13 @@
 "use client";
 
 import { KeyRound, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
-import { GROQ_MODELS, TEMPLATES, type TemplateId } from "@/lib/types";
+import { GROQ_MODELS } from "@/lib/types";
 
 export function SettingsPanel({
   groqKey,
   onGroqKeyChange,
   model,
   onModelChange,
-  template,
-  onTemplateChange,
   onResetSample,
   onClearAll,
 }: {
@@ -17,8 +15,6 @@ export function SettingsPanel({
   onGroqKeyChange: (value: string) => void;
   model: string;
   onModelChange: (value: string) => void;
-  template: TemplateId;
-  onTemplateChange: (value: TemplateId) => void;
   onResetSample: () => void;
   onClearAll: () => void;
 }) {
@@ -43,7 +39,7 @@ export function SettingsPanel({
         <p className="mt-1.5 flex gap-1.5 text-[11px] leading-snug text-ink-soft">
           <ShieldCheck size={13} className="mt-0.5 shrink-0 text-accent" />
           Stored only in your browser and sent per request. Never stored on the server. Leave empty to
-          use the built-in local engine.
+          use the built-in local engine. The same key powers tailors, cover letters and the AI Builder.
         </p>
       </div>
 
@@ -60,27 +56,9 @@ export function SettingsPanel({
         </select>
       </div>
 
-      <div>
-        <p className="field-label">Template</p>
-        <div className="grid grid-cols-2 gap-2">
-          {TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onTemplateChange(t.id)}
-              aria-pressed={template === t.id}
-              className={`rounded-xl border p-2.5 text-left ${
-                template === t.id
-                  ? "border-accent bg-accent-soft ring-2 ring-accent/20"
-                  : "border-line bg-white hover:bg-paper"
-              }`}
-            >
-              <p className="text-[12px] font-bold text-ink">{t.name}</p>
-              <p className="text-[10.5px] leading-tight text-ink-soft">{t.note}</p>
-            </button>
-          ))}
-        </div>
-      </div>
+      <p className="rounded-xl border border-line bg-paper px-3 py-2.5 text-[11.5px] leading-snug text-ink-soft">
+        Templates, colours, fonts and section order moved to the Design tab.
+      </p>
 
       <div className="space-y-2 border-t border-line pt-4">
         <button

@@ -111,6 +111,26 @@ class ImportResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class AIBuilderMessage(BaseModel):
+    role: str = "user"  # user | assistant
+    content: str = ""
+
+
+class AIBuilderRequest(BaseModel):
+    resume: Resume
+    job_description: str = ""
+    messages: list[AIBuilderMessage] = Field(default_factory=list)
+    model: str = DEFAULT_MODEL
+    groq_api_key: Optional[str] = None
+
+
+class AIBuilderResult(BaseModel):
+    reply: str = ""
+    questions: list[str] = Field(default_factory=list)
+    mode: str = "local-fallback"  # groq | local-fallback
+    warnings: list[str] = Field(default_factory=list)
+
+
 class LatexRequest(BaseModel):
     resume: Resume
 

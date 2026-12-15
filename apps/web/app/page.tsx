@@ -5,8 +5,9 @@ import {
   Download,
   Eye,
   FileSearch,
-  FileText,
+  LayoutTemplate,
   Mail,
+  MessagesSquare,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -14,7 +15,8 @@ import {
 } from "lucide-react";
 import { ResumeCanvas } from "@/components/ResumeCanvas";
 import { Reveal } from "@/components/Reveal";
-import { SAMPLE_RESUME, type TemplateId } from "@/lib/types";
+import { DEFAULT_TEMPLATE_ID } from "@/lib/templates";
+import { SAMPLE_RESUME } from "@/lib/types";
 
 const GITHUB = "https://github.com/Nitishvox/SmartCV";
 
@@ -58,9 +60,14 @@ const FEATURES = [
     body: "Keep one master resume. Hide a bullet for one application and keep it for the next — no duplicate files.",
   },
   {
-    icon: FileText,
-    title: "Four templates, plus LaTeX",
-    body: "Single Column, Double Column, Timeline and an Overleaf-ready LaTeX export. Plain CSS, no tables, nothing that breaks a parser.",
+    icon: LayoutTemplate,
+    title: "150 editable templates",
+    body: "Five layouts, ten colour palettes and three heading styles. Move any section up or down, hide it, change the font, heading style, accent colour or spacing.",
+  },
+  {
+    icon: MessagesSquare,
+    title: "AI Builder that asks questions",
+    body: "Chat with an agent that reads your resume and the job description. It asks about the work you did, the results and your links, then drafts descriptions from your answers.",
   },
   {
     icon: Mail,
@@ -74,39 +81,47 @@ const FEATURES = [
   },
 ];
 
-const TEMPLATE_CARDS: { id: TemplateId; name: string; note: string; blurb: string }[] = [
+type ThumbKind = "single" | "sidebar" | "banner" | "latex";
+
+const TEMPLATE_CARDS: { kind: ThumbKind; name: string; note: string; blurb: string }[] = [
   {
-    id: "single",
+    kind: "single",
     name: "Single Column",
     note: "ATS-safe default",
-    blurb: "One reading order, full-width sections, maximum content density.",
+    blurb: "One reading order, full-width sections, maximum content density. Five colour palettes and three heading styles.",
   },
   {
-    id: "double",
-    name: "Double Column",
-    note: "Modern ATS read it fine",
-    blurb: "Experience in the main column, skills and education in a quiet sidebar.",
+    kind: "sidebar",
+    name: "Sidebar",
+    note: "Two-column layout",
+    blurb: "Experience in the main column, skills and education in a quiet side panel. Move sections between the columns by reordering.",
   },
   {
-    id: "timeline",
-    name: "Timeline",
-    note: "Story-led roles",
-    blurb: "A clear vertical path through your roles, with a restrained accent.",
+    kind: "banner",
+    name: "Header Banner",
+    note: "Colour band header",
+    blurb: "A strong colour band at the top with your name, role and contact line. The accent colour is yours to change.",
   },
   {
-    id: "latex",
+    kind: "latex",
     name: "Overleaf / LaTeX",
     note: "Compile in Overleaf",
-    blurb: "Classic single-column Overleaf layout. Download the .tex, upload it to Overleaf and compile with pdfLaTeX.",
+    blurb: "Centered classic LaTeX header. Download the matching .tex and compile it on Overleaf with pdfLaTeX.",
   },
 ];
 
-function TemplateThumb({ kind }: { kind: TemplateId }) {
+function TemplateThumb({ kind }: { kind: ThumbKind }) {
   return (
     <div className="mb-4 aspect-[4/3] overflow-hidden rounded-lg border border-line bg-paper p-3">
       <div className="h-full rounded-sm bg-white p-3 shadow-sm">
-        <div className="h-2 w-1/2 rounded bg-ink/80" />
-        <div className="mt-1 h-1 w-1/3 rounded bg-line" />
+        {kind === "banner" ? (
+          <div className="-m-3 mb-2 h-8 bg-accent" />
+        ) : (
+          <>
+            <div className={`h-2 w-1/2 rounded bg-ink/80 ${kind === "latex" ? "mx-auto" : ""}`} />
+            <div className={`mt-1 h-1 w-1/3 rounded bg-line ${kind === "latex" ? "mx-auto" : ""}`} />
+          </>
+        )}
         {kind === "single" && (
           <div className="mt-3 space-y-1.5">
             {[90, 100, 80, 95, 70, 88].map((w, i) => (
@@ -114,7 +129,7 @@ function TemplateThumb({ kind }: { kind: TemplateId }) {
             ))}
           </div>
         )}
-        {kind === "double" && (
+        {kind === "sidebar" && (
           <div className="mt-3 grid grid-cols-[1fr_2fr] gap-2">
             <div className="space-y-1.5">
               {[70, 90, 60, 80].map((w, i) => (
@@ -128,23 +143,18 @@ function TemplateThumb({ kind }: { kind: TemplateId }) {
             </div>
           </div>
         )}
-        {kind === "timeline" && (
-          <div className="mt-3 space-y-2 border-l-2 border-accent/30 pl-2">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="relative">
-                <span className="absolute -left-[11px] top-0.5 h-1.5 w-1.5 rounded-full bg-accent" />
-                <div className="h-1 w-2/3 rounded bg-line" />
-                <div className="mt-1 h-1 w-1/2 rounded bg-line" />
-              </div>
+        {kind === "banner" && (
+          <div className="space-y-1.5">
+            {[100, 85, 95, 70, 90, 80].map((w, i) => (
+              <div key={i} className="h-1 rounded bg-line" style={{ width: `${w}%` }} />
             ))}
           </div>
         )}
         {kind === "latex" && (
           <div className="mt-2 space-y-1.5">
-            <div className="mx-auto h-2 w-2/5 rounded bg-ink/80" />
             <div className="mx-auto h-1 w-1/4 rounded bg-line" />
             <div className="mx-auto h-1 w-1/3 rounded bg-line" />
-            <div className="mt-2 h-1 w-full rounded bg-ink/50" />
+            <div className="mt-2 h-1 w-full rounded bg-accent" />
             {[100, 90, 96, 84].map((w, i) => (
               <div key={i} className="h-1 rounded bg-line" style={{ width: `${w}%` }} />
             ))}
@@ -229,7 +239,7 @@ export default function Home() {
         <Reveal delay={120} className="relative pb-6">
           <div className="desk rounded-2xl p-4 sm:p-6">
             <div className="paper-sheet mx-auto max-h-[520px] overflow-hidden rounded-sm">
-              <ResumeCanvas resume={SAMPLE_RESUME} template="single" />
+              <ResumeCanvas resume={SAMPLE_RESUME} template={DEFAULT_TEMPLATE_ID} />
             </div>
           </div>
           <div className="absolute -bottom-1 left-4 right-4 rounded-xl border border-line bg-white p-3 shadow-lg sm:left-8 sm:right-8">
@@ -376,19 +386,19 @@ export default function Home() {
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">Templates</p>
               <h2 className="mt-3 font-serif text-[32px] font-semibold leading-tight sm:text-[38px]">
-                Four layouts. One honest export.
+                150 templates. Full control.
               </h2>
             </div>
             <p className="max-w-md text-[13.5px] leading-relaxed text-ink-soft">
-              Single Column is the ATS-safe default. Double Column is labeled because modern ATS read
-              it. Timeline is for story-led roles. Overleaf exports a compilable LaTeX file.
+              Five layouts × ten colour palettes × three heading styles. Pick any design, switch
+              fonts, change the accent, and move any section up or down. Four representative styles:
             </p>
           </div>
         </Reveal>
-        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {TEMPLATE_CARDS.map((t, i) => (
-            <Reveal key={t.id} delay={i * 80} className="card p-5">
-              <TemplateThumb kind={t.id} />
+            <Reveal key={t.kind} delay={i * 80} className="card p-5">
+              <TemplateThumb kind={t.kind} />
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="text-[14px] font-bold">{t.name}</h3>
                 <span className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-soft">
@@ -422,8 +432,8 @@ export default function Home() {
               <ul className="mt-4 space-y-2 text-[12.5px] text-ink-soft">
                 {[
                   "Unlimited resumes and exports",
-                  "All four templates and LaTeX export",
-                  "ATS paste test, Parser X-Ray and both scores",
+                  "150 templates, section reordering and LaTeX export",
+                  "AI Builder chat, ATS paste test and Parser X-Ray",
                   "Cover letter drafts",
                   "No account, no watermark",
                 ].map((item) => (

@@ -10,12 +10,13 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from pypdf import PdfReader
 
 from ..models import (
-    AgentResult, CoverLetterRequest, CoverLetterResult, ImportResult,
-    ImportTextRequest, LatexExportResult, LatexRequest, ScoreRequest,
-    TailorRequest, UrlRequest, Resume,
+    AIBuilderRequest, AIBuilderResult, AgentResult, CoverLetterRequest,
+    CoverLetterResult, ImportResult, ImportTextRequest, LatexExportResult,
+    LatexRequest, ScoreRequest, TailorRequest, UrlRequest, Resume,
 )
 from ..services import ats
 from ..services.agent import run_agent, structure_resume
+from ..services.ai_builder import chat_with_builder
 from ..services.cover_letter import write_cover_letter
 from ..services.latex_export import export_filename, resume_to_latex
 
@@ -63,6 +64,19 @@ def score(req: ScoreRequest):
         result.jd_seniority = profile["seniority"]
         result.jd_years = profile["years"]
     return result
+
+
+@router.post("/ai-builder", response_model=AIBuilderResult)
+def ai_builder(req: AIBuilderRequest):
+    """Chat coach: reads the resume + job description, asks about work done,
+    results and links, and drafts descriptions from the candidate's answers."""
+    if not req.job_description.strip():
+        raise HTTPException(422, "Paste a job description first — the AI Builder starts from a target job.")
+    r = req.resume
+    if not (r.name.strip() or r.skills or r.experience or r.summary.strip()):
+        raise HTTPException(422, "Add or import a resume first — the AI Builder reads your resume.")
+    messages = [m for m in req.messages if m.content.strip()][-16:]
+    return chat_with_builder(r, req.job_description, messages, req.model, req.groq_api_key)
 
 
 @router.post("/export-latex", response_model=LatexExportResult)

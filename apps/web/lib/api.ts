@@ -1,4 +1,12 @@
-import type { AgentResult, CoverLetterResult, ImportResult, LatexExport, Resume } from "./types";
+import type {
+  AIBuilderMessage,
+  AIBuilderResult,
+  AgentResult,
+  CoverLetterResult,
+  ImportResult,
+  LatexExport,
+  Resume,
+} from "./types";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -38,6 +46,15 @@ export const api = {
   fetchJd: (url: string) => post<{ text: string }>("/api/fetch-jd", { url }),
 
   exportLatex: (resume: Resume) => post<LatexExport>("/api/export-latex", { resume }),
+
+  aiBuilder: (resume: Resume, jd: string, messages: AIBuilderMessage[], model: string, key?: string) =>
+    post<AIBuilderResult>("/api/ai-builder", {
+      resume,
+      job_description: jd,
+      messages,
+      model,
+      groq_api_key: key || null,
+    }),
 
   importText: (text: string, model: string, key?: string) =>
     post<ImportResult>("/api/import-text", { text, model, groq_api_key: key || null }),

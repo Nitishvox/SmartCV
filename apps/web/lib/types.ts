@@ -91,14 +91,17 @@ export interface LatexExport {
   warnings: string[];
 }
 
-export type TemplateId = "single" | "double" | "timeline" | "latex";
+export interface AIBuilderMessage {
+  role: "user" | "assistant";
+  content: string;
+}
 
-export const TEMPLATES: { id: TemplateId; name: string; note: string }[] = [
-  { id: "single", name: "Single Column", note: "ATS-safe default" },
-  { id: "double", name: "Double Column", note: "Modern ATS read it fine" },
-  { id: "timeline", name: "Timeline", note: "Story-led roles" },
-  { id: "latex", name: "Overleaf", note: "LaTeX for Overleaf" },
-];
+export interface AIBuilderResult {
+  reply: string;
+  questions: string[];
+  mode: "groq" | "local-fallback";
+  warnings: string[];
+}
 
 export const GROQ_MODELS = [
   "qwen/qwen3.8-27b",

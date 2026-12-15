@@ -1,12 +1,86 @@
 "use client";
 
-import type { Education, Experience, Resume, TemplateId } from "@/lib/types";
+import type { Resume } from "@/lib/types";
 import { visibleBullets } from "@/lib/resume";
+import {
+  DEFAULT_DESIGN,
+  getTemplate,
+  normalizeDesign,
+  SECTION_LABELS,
+  type DesignSettings,
+  type FontId,
+  type HeadingStyle,
+  type SectionId,
+} from "@/lib/templates";
 
-/** The same React component renders the live preview AND the print/PDF target —
- *  what you see is exactly what you export. Plain CSS, no tables, ATS-safe order. */
+/** The same React component renders every template for both the live preview
+ *  and the print/PDF target — what you see is exactly what you export. */
 
-export function ResumeCanvas({ resume, template }: { resume: Resume; template: TemplateId }) {
+const FONT_VAR: Record<FontId, string> = {
+  serif: "var(--font-serif)",
+  sans: "var(--font-sans)",
+};
+
+interface Ctx {
+  r: Resume;
+  accent: string;
+  soft: string;
+  font: FontId;
+  heading: HeadingStyle;
+  layout: string;
+  density: "compact" | "normal" | "relaxed";
+  order: SectionId[];
+  hidden: Set<SectionId>;
+  timeline?: boolean;
+}
+
+function spacing(density: Ctx["density"]) {
+  if (density === "compact") {
+    return {
+      pad: "px-9 py-7",
+      sec: "mt-3.5",
+      role: "mb-2.5",
+      text: "text-[11.5px]",
+      detail: "text-[10px]",
+    };
+  }
+  if (density === "relaxed") {
+    return {
+      pad: "px-12 py-12",
+      sec: "mt-7",
+      role: "mb-4",
+      text: "text-[13px]",
+      detail: "text-[11px]",
+    };
+  }
+  return {
+    pad: "px-10 py-10",
+    sec: "mt-5",
+    role: "mb-3.5",
+    text: "text-[12.5px]",
+    detail: "text-[10.5px]",
+  };
+}
+
+export function resolveCanvasStyle(template: string, design?: Partial<DesignSettings>) {
+  const spec = getTemplate(template);
+  const d = normalizeDesign({ ...DEFAULT_DESIGN, ...design });
+  const accent = d.accent !== "auto" ? d.accent : spec.palette.accent;
+  const soft = d.accent !== "auto" ? `${accent}1a` : spec.palette.soft;
+  const heading = d.heading !== "auto" ? d.heading : spec.heading;
+  const font = d.font !== "auto" ? d.font : spec.font;
+  return { spec, design: d, accent, soft, heading, font };
+}
+
+export function ResumeCanvas({
+  resume,
+  template,
+  design,
+}: {
+  resume: Resume;
+  template: string;
+  design?: Partial<DesignSettings>;
+}) {
   const isEmpty =
     !resume.name &&
     !resume.title &&
@@ -21,206 +95,273 @@ export function ResumeCanvas({ resume, template }: { resume: Resume; template: T
         <div>
           <p className="font-serif text-[20px] font-semibold text-neutral-500">Your resume appears here.</p>
           <p className="mt-2 max-w-xs text-[12.5px] leading-relaxed text-neutral-400">
-            Start typing in Content, or import an existing resume. The preview and the PDF use the same layout.
+            Start typing in Content, or import an existing resume. Every template uses the same data.
           </p>
         </div>
       </article>
     );
   }
 
-  if (template === "double") return <Double resume={resume} />;
-  if (template === "timeline") return <Timeline resume={resume} />;
-  if (template === "latex") return <Latex resume={resume} />;
-  return <Single resume={resume} />;
+  const { spec, design: d, accent, soft, heading, font } = resolveCanvasStyle(template, design);
+  const ctx: Ctx = {
+    r: resume,
+    accent,
+    soft,
+    font,
+    heading,
+    layout: spec.layout,
+    density: d.density,
+    order: d.sectionOrder,
+    hidden: new Set(d.hiddenSections),
+  };
+
+  if (spec.layout === "sidebar") return <SidebarLayout ctx={ctx} />;
+  if (spec.layout === "banner") return <BannerLayout ctx={ctx} />;
+  if (spec.layout === "timeline") return <TimelineLayout ctx={{ ...ctx, timeline: true }} />;
+  if (spec.layout === "latex") return <LatexLayout ctx={ctx} />;
+  return <SingleLayout ctx={ctx} />;
 }
 
-const contactParts = (r: Resume) => [r.location, r.email, r.phone, r.linkedin].filter(Boolean);
+function hasContent(ctx: Ctx, id: SectionId): boolean {
+  const r = ctx.r;
+  if (id === "summary") return Boolean(r.summary.trim());
+  if (id === "skills") return r.skills.some((s) => s.trim());
+  if (id === "experience") return r.experience.length > 0;
+  return r.education.length > 0;
+}
 
-function SectionHeading({ children }: { children: React.ReactNode }) {
+function ContactLine({
+  ctx,
+  centered = false,
+  light = false,
+}: {
+  ctx: Ctx;
+  centered?: boolean;
+  light?: boolean;
+}) {
+  const r = ctx.r;
+  const parts = [r.location, r.email, r.phone, r.linkedin].filter((v) => v && v.trim());
+  if (parts.length === 0) return null;
+  const sep = centered ? " | " : "  ·  ";
   return (
-    <h2 className="mb-2 mt-5 border-b border-neutral-300 pb-1 font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-accent">
+    <p
+      className={`mt-1.5 text-[10.5px] ${light ? "text-white/85" : "text-neutral-600"}`}
+    >
+      {parts.join(sep)}
+    </p>
+  );
+}
+
+function SectionHeading({ ctx, children }: { ctx: Ctx; children: React.ReactNode }) {
+  const base = "font-sans text-[10px] font-bold uppercase tracking-[0.16em]";
+  if (ctx.heading === "band") {
+    return (
+      <div className="mb-2">
+        <h2 className={`${base} inline-block rounded-sm px-2 py-1 text-white`} style={{ backgroundColor: ctx.accent }}>
+          {children}
+        </h2>
+      </div>
+    );
+  }
+  if (ctx.heading === "caps") {
+    return (
+      <h2 className={`${base} mb-2.5`} style={{ color: ctx.accent }}>
+        {children}
+      </h2>
+    );
+  }
+  return (
+    <h2 className={`${base} mb-2 border-b pb-1`} style={{ color: ctx.accent, borderColor: ctx.accent }}>
       {children}
     </h2>
   );
 }
 
-function Role({ e }: { e: Experience }) {
-  const bullets = visibleBullets(e);
-  return (
-    <div className="avoid-break mb-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[13.5px] font-bold leading-snug text-neutral-900">
-          {e.role || "Role"}
-          {e.company && <span className="font-normal text-neutral-600"> — {e.company}</span>}
-        </p>
-        {(e.start || e.end) && (
-          <p className="shrink-0 whitespace-nowrap text-[10.5px] text-neutral-500">
-            {e.start}
-            {e.start && e.end ? " – " : ""}
-            {e.end}
+function ExperienceList({ ctx }: { ctx: Ctx }) {
+  const s = spacing(ctx.density);
+  const items = ctx.r.experience.map((e) => {
+    const bullets = visibleBullets(e);
+    return (
+      <div key={e.id} className={`avoid-break ${s.role}`}>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className={`${s.text} font-bold leading-snug text-neutral-900`}>
+            {e.role || "Role"}
+            {e.company && <span className="font-normal text-neutral-600"> — {e.company}</span>}
           </p>
+          {(e.start || e.end) && (
+            <p className={`shrink-0 whitespace-nowrap ${s.detail} text-neutral-500`}>
+              {e.start}
+              {e.start && e.end ? " – " : ""}
+              {e.end}
+            </p>
+          )}
+        </div>
+        {e.location && <p className={`${s.detail} text-neutral-500`}>{e.location}</p>}
+        {bullets.length > 0 && (
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {bullets.map((b, i) => (
+              <li key={i} className={`${s.text} leading-snug text-neutral-700`}>
+                {b}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
-      {e.location && <p className="text-[10.5px] text-neutral-500">{e.location}</p>}
-      {bullets.length > 0 && (
-        <ul className="mt-1 list-disc space-y-0.5 pl-5">
-          {bullets.map((b, i) => (
-            <li key={i} className="text-[12.5px] leading-snug text-neutral-700">
-              {b}
-            </li>
-          ))}
-        </ul>
+    );
+  });
+  if (ctx.timeline) {
+    return (
+      <div className="ml-1 border-l-2 pl-4" style={{ borderColor: `${ctx.accent}40` }}>
+        {items}
+      </div>
+    );
+  }
+  return <>{items}</>;
+}
+
+function EducationList({ ctx }: { ctx: Ctx }) {
+  const s = spacing(ctx.density);
+  return (
+    <>
+      {ctx.r.education.map((e) => {
+        const title = [e.degree || e.school, e.degree && e.school ? `— ${e.school}` : ""]
+          .filter(Boolean)
+          .join(" ");
+        const sub = e.field ? `${e.degree ? `in ${e.field}` : e.field}` : "";
+        return (
+          <div key={e.id} className="avoid-break mb-2.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className={`${s.text} font-bold text-neutral-900`}>
+                {title || "Education"}
+                {sub && <span className="font-normal text-neutral-700"> {sub}</span>}
+              </p>
+              {(e.start || e.end) && (
+                <p className={`shrink-0 whitespace-nowrap ${s.detail} text-neutral-500`}>
+                  {e.start}
+                  {e.start && e.end ? " – " : ""}
+                  {e.end}
+                </p>
+              )}
+            </div>
+            {e.notes && <p className={`${s.detail} text-neutral-600`}>{e.notes}</p>}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function SkillsBody({ ctx }: { ctx: Ctx }) {
+  const s = spacing(ctx.density);
+  const skills = ctx.r.skills.filter((x) => x.trim());
+  if (ctx.layout === "sidebar") {
+    return (
+      <ul className="space-y-0.5">
+        {skills.map((skill) => (
+          <li key={skill} className={`${s.text} leading-snug text-neutral-700`}>
+            {skill}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <p className={`${s.text} leading-relaxed text-neutral-700`}>{skills.join("  ·  ")}</p>
+  );
+}
+
+function SectionBody({ ctx, id }: { ctx: Ctx; id: SectionId }) {
+  const s = spacing(ctx.density);
+  if (id === "summary") {
+    return <p className={`${s.text} leading-relaxed text-neutral-700`}>{ctx.r.summary}</p>;
+  }
+  if (id === "skills") return <SkillsBody ctx={ctx} />;
+  if (id === "experience") return <ExperienceList ctx={ctx} />;
+  return <EducationList ctx={ctx} />;
+}
+
+function StackedSections({ ctx }: { ctx: Ctx }) {
+  const s = spacing(ctx.density);
+  return (
+    <>
+      {ctx.order.map((id) =>
+        ctx.hidden.has(id) || !hasContent(ctx, id) ? null : (
+          <section key={id} className={s.sec}>
+            <SectionHeading ctx={ctx}>{SECTION_LABELS[id]}</SectionHeading>
+            <SectionBody ctx={ctx} id={id} />
+          </section>
+        ),
       )}
-    </div>
+    </>
   );
 }
 
-function EducationItem({ e }: { e: Education }) {
-  return (
-    <div className="avoid-break mb-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[13px] font-bold text-neutral-900">
-          {e.degree}
-          {e.field && <span className="font-normal"> in {e.field}</span>}
-        </p>
-        {(e.start || e.end) && (
-          <p className="shrink-0 whitespace-nowrap text-[10.5px] text-neutral-500">
-            {e.start}
-            {e.start && e.end ? " – " : ""}
-            {e.end}
-          </p>
-        )}
-      </div>
-      <p className="text-[12.5px] text-neutral-600">
-        {e.school}
-        {e.notes ? ` — ${e.notes}` : ""}
-      </p>
-    </div>
-  );
-}
-
-function Single({ resume: r }: { resume: Resume }) {
-  const contact = contactParts(r);
+function SingleLayout({ ctx }: { ctx: Ctx }) {
+  const r = ctx.r;
+  const s = spacing(ctx.density);
   return (
     <article
-      className="resume-doc min-h-[297mm] bg-white px-10 py-10 text-neutral-800"
-      style={{ fontFamily: "var(--font-serif)" }}
+      className="resume-doc min-h-[297mm] bg-white text-neutral-800"
+      style={{ fontFamily: FONT_VAR[ctx.font] }}
     >
-      <header className="border-b border-neutral-300 pb-4">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-neutral-900">
-          {r.name || "Your Name"}
-        </h1>
-        {r.title && <p className="mt-1 text-[13px] font-semibold text-accent">{r.title}</p>}
-        {contact.length > 0 && (
-          <p className="mt-2 text-[10.5px] text-neutral-600">{contact.join("  ·  ")}</p>
-        )}
-      </header>
-
-      {r.summary && (
-        <section>
-          <SectionHeading>Summary</SectionHeading>
-          <p className="text-[12.5px] leading-relaxed text-neutral-700">{r.summary}</p>
-        </section>
-      )}
-
-      {r.skills.length > 0 && (
-        <section>
-          <SectionHeading>Skills</SectionHeading>
-          <p className="text-[12.5px] leading-relaxed text-neutral-700">{r.skills.join("  ·  ")}</p>
-        </section>
-      )}
-
-      {r.experience.length > 0 && (
-        <section>
-          <SectionHeading>Experience</SectionHeading>
-          {r.experience.map((e) => (
-            <Role key={e.id} e={e} />
-          ))}
-        </section>
-      )}
-
-      {r.education.length > 0 && (
-        <section>
-          <SectionHeading>Education</SectionHeading>
-          {r.education.map((e) => (
-            <EducationItem key={e.id} e={e} />
-          ))}
-        </section>
-      )}
+      <div className={s.pad}>
+        <header className="border-b pb-3" style={{ borderColor: `${ctx.accent}33` }}>
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-neutral-900">
+            {r.name || "Your Name"}
+          </h1>
+          {r.title && (
+            <p className="mt-1 text-[13px] font-semibold" style={{ color: ctx.accent }}>
+              {r.title}
+            </p>
+          )}
+          <ContactLine ctx={ctx} />
+        </header>
+        <StackedSections ctx={ctx} />
+      </div>
     </article>
   );
 }
 
-function Double({ resume: r }: { resume: Resume }) {
-  const contact = contactParts(r);
+function SidebarLayout({ ctx }: { ctx: Ctx }) {
+  const r = ctx.r;
+  const sideIds: SectionId[] = ["skills", "education"];
+  const sideOrder = ctx.order.filter((id) => sideIds.includes(id));
+  const mainOrder = ctx.order.filter((id) => !sideIds.includes(id));
   return (
     <article
-      className="resume-doc min-h-[297mm] bg-white px-10 py-10 text-neutral-800"
-      style={{ fontFamily: "var(--font-serif)" }}
+      className="resume-doc min-h-[297mm] bg-white text-neutral-800"
+      style={{ fontFamily: FONT_VAR[ctx.font] }}
     >
-      <header className="border-b border-neutral-300 pb-4">
+      <header className="px-10 pb-4 pt-10">
         <h1 className="text-[28px] font-bold leading-tight tracking-tight text-neutral-900">
           {r.name || "Your Name"}
         </h1>
-        {r.title && <p className="mt-1 text-[13px] font-semibold text-accent">{r.title}</p>}
-        {contact.length > 0 && (
-          <p className="mt-2 text-[10.5px] text-neutral-600">{contact.join("  ·  ")}</p>
+        {r.title && (
+          <p className="mt-1 text-[13px] font-semibold" style={{ color: ctx.accent }}>
+            {r.title}
+          </p>
         )}
+        <ContactLine ctx={ctx} />
       </header>
-
-      <div className="mt-5 grid grid-cols-[0.85fr_2fr] gap-7">
-        <aside className="border-r border-neutral-200 pr-6">
-          {r.skills.length > 0 && (
-            <section>
-              <SectionHeading>Skills</SectionHeading>
-              <ul className="space-y-0.5">
-                {r.skills.map((s) => (
-                  <li key={s} className="text-[11.5px] leading-snug text-neutral-700">
-                    {s}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {r.education.length > 0 && (
-            <section>
-              <SectionHeading>Education</SectionHeading>
-              {r.education.map((e) => (
-                <div key={e.id} className="avoid-break mb-3">
-                  <p className="text-[11.5px] font-bold leading-snug text-neutral-800">
-                    {e.degree}
-                    {e.field ? `, ${e.field}` : ""}
-                  </p>
-                  <p className="text-[11px] leading-snug text-neutral-600">{e.school}</p>
-                  {(e.start || e.end) && (
-                    <p className="text-[10px] text-neutral-500">
-                      {e.start}
-                      {e.start && e.end ? " – " : ""}
-                      {e.end}
-                    </p>
-                  )}
-                  {e.notes && <p className="text-[10px] text-neutral-500">{e.notes}</p>}
-                </div>
-              ))}
-            </section>
+      <div className="grid grid-cols-[0.85fr_2fr] gap-7 px-10 pb-10">
+        <aside className="border-r border-neutral-200 pr-5">
+          {sideOrder.map((id) =>
+            ctx.hidden.has(id) || !hasContent(ctx, id) ? null : (
+              <section key={id} className="mb-4">
+                <SectionHeading ctx={ctx}>{SECTION_LABELS[id]}</SectionHeading>
+                <SectionBody ctx={ctx} id={id} />
+              </section>
+            ),
           )}
         </aside>
-
         <div>
-          {r.summary && (
-            <section>
-              <SectionHeading>Profile</SectionHeading>
-              <p className="text-[12.5px] leading-relaxed text-neutral-700">{r.summary}</p>
-            </section>
-          )}
-          {r.experience.length > 0 && (
-            <section>
-              <SectionHeading>Experience</SectionHeading>
-              {r.experience.map((e) => (
-                <Role key={e.id} e={e} />
-              ))}
-            </section>
+          {mainOrder.map((id) =>
+            ctx.hidden.has(id) || !hasContent(ctx, id) ? null : (
+              <section key={id} className="mb-4">
+                <SectionHeading ctx={ctx}>{SECTION_LABELS[id]}</SectionHeading>
+                <SectionBody ctx={ctx} id={id} />
+              </section>
+            ),
           )}
         </div>
       </div>
@@ -228,198 +369,67 @@ function Double({ resume: r }: { resume: Resume }) {
   );
 }
 
-function LatexHeading({ children }: { children: React.ReactNode }) {
+function BannerLayout({ ctx }: { ctx: Ctx }) {
+  const r = ctx.r;
+  const s = spacing(ctx.density);
   return (
-    <h2 className="mb-2 mt-5 border-b border-neutral-400 pb-0.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-neutral-900">
-      {children}
-    </h2>
+    <article
+      className="resume-doc min-h-[297mm] bg-white text-neutral-800"
+      style={{ fontFamily: FONT_VAR[ctx.font] }}
+    >
+      <header className="px-10 py-7 text-white" style={{ backgroundColor: ctx.accent }}>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight">{r.name || "Your Name"}</h1>
+        {r.title && <p className="mt-1 text-[13px] font-semibold text-white/85">{r.title}</p>}
+        <ContactLine ctx={ctx} light />
+      </header>
+      <div className={`${s.pad} pt-4`}>
+        <StackedSections ctx={ctx} />
+      </div>
+    </article>
   );
 }
 
-/** Mirrors the Overleaf .tex export: centered header, small-caps rules, "Company | Location". */
-function Latex({ resume: r }: { resume: Resume }) {
-  const contact = contactParts(r);
+function TimelineLayout({ ctx }: { ctx: Ctx }) {
+  const r = ctx.r;
+  const s = spacing(ctx.density);
+  return (
+    <article
+      className="resume-doc min-h-[297mm] bg-white text-neutral-800"
+      style={{ fontFamily: FONT_VAR[ctx.font] }}
+    >
+      <div className={s.pad}>
+        <header className="border-l-4 pl-4" style={{ borderColor: ctx.accent }}>
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-neutral-900">
+            {r.name || "Your Name"}
+          </h1>
+          {r.title && (
+            <p className="mt-1 text-[13px] font-semibold" style={{ color: ctx.accent }}>
+              {r.title}
+            </p>
+          )}
+          <ContactLine ctx={ctx} />
+        </header>
+        <StackedSections ctx={ctx} />
+      </div>
+    </article>
+  );
+}
+
+function LatexLayout({ ctx }: { ctx: Ctx }) {
+  const r = ctx.r;
   return (
     <article
       className="resume-doc min-h-[297mm] bg-white px-12 py-10 text-neutral-900"
-      style={{ fontFamily: "var(--font-serif)" }}
+      style={{ fontFamily: FONT_VAR[ctx.font] }}
     >
       <header className="text-center">
         <h1 className="text-[28px] font-bold uppercase leading-tight tracking-[0.04em]">
           {r.name || "Your Name"}
         </h1>
         {r.title && <p className="mt-1 text-[12.5px] text-neutral-700">{r.title}</p>}
-        {contact.length > 0 && (
-          <p className="mt-1.5 text-[10.5px] text-neutral-700">{contact.join(" | ")}</p>
-        )}
+        <ContactLine ctx={ctx} centered />
       </header>
-
-      {r.summary && (
-        <section>
-          <LatexHeading>Summary</LatexHeading>
-          <p className="text-[12.5px] leading-relaxed text-neutral-800">{r.summary}</p>
-        </section>
-      )}
-
-      {r.skills.length > 0 && (
-        <section>
-          <LatexHeading>Skills</LatexHeading>
-          <p className="text-[12.5px] leading-relaxed text-neutral-800">{r.skills.join(", ")}</p>
-        </section>
-      )}
-
-      {r.experience.length > 0 && (
-        <section>
-          <LatexHeading>Experience</LatexHeading>
-          {r.experience.map((e) => (
-            <div key={e.id} className="avoid-break mb-3">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="text-[13px] font-bold leading-snug">{e.role || "Role"}</p>
-                {(e.start || e.end) && (
-                  <p className="shrink-0 whitespace-nowrap text-[11px]">
-                    {e.start}
-                    {e.start && e.end ? " – " : ""}
-                    {e.end}
-                  </p>
-                )}
-              </div>
-              <div className="flex items-baseline justify-between gap-3 text-[12px] italic text-neutral-700">
-                <p>{e.company}</p>
-                {e.location && <p className="shrink-0">{e.location}</p>}
-              </div>
-              {visibleBullets(e).length > 0 && (
-                <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                  {visibleBullets(e).map((b, i) => (
-                    <li key={i} className="text-[12.5px] leading-snug text-neutral-800">
-                      {b}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
-
-      {r.education.length > 0 && (
-        <section>
-          <LatexHeading>Education</LatexHeading>
-          {r.education.map((e) => (
-            <div key={e.id} className="avoid-break mb-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="text-[13px] font-bold leading-snug">{e.school}</p>
-                {(e.start || e.end) && (
-                  <p className="shrink-0 whitespace-nowrap text-[11px]">
-                    {e.start}
-                    {e.start && e.end ? " – " : ""}
-                    {e.end}
-                  </p>
-                )}
-              </div>
-              <div className="flex items-baseline justify-between gap-3 text-[12px] italic text-neutral-700">
-                <p>
-                  {e.degree}
-                  {e.field ? ` in ${e.field}` : ""}
-                </p>
-                {e.notes && <p className="shrink-0">{e.notes}</p>}
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-    </article>
-  );
-}
-
-function Timeline({ resume: r }: { resume: Resume }) {
-  const contact = contactParts(r);
-  return (
-    <article className="resume-doc min-h-[297mm] bg-white px-10 py-10 font-sans text-neutral-800">
-      <header className="border-l-4 border-accent pl-4">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-neutral-900">
-          {r.name || "Your Name"}
-        </h1>
-        {r.title && <p className="mt-1 text-[13px] font-semibold text-accent">{r.title}</p>}
-        {contact.length > 0 && (
-          <p className="mt-2 text-[10.5px] text-neutral-600">{contact.join("  ·  ")}</p>
-        )}
-      </header>
-
-      {r.summary && (
-        <section>
-          <SectionHeading>About</SectionHeading>
-          <p className="text-[12.5px] leading-relaxed text-neutral-700">{r.summary}</p>
-        </section>
-      )}
-
-      {r.experience.length > 0 && (
-        <section>
-          <SectionHeading>Experience</SectionHeading>
-          <div className="relative ml-1 border-l-2 border-accent/25 pl-5">
-            {r.experience.map((e) => (
-              <div key={e.id} className="avoid-break relative mb-5">
-                <span className="absolute -left-[27px] top-1.5 h-2.5 w-2.5 rounded-full bg-accent" />
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="text-[13.5px] font-bold leading-snug text-neutral-900">
-                    {e.role || "Role"}
-                    {e.company && <span className="font-normal text-neutral-600"> — {e.company}</span>}
-                  </p>
-                  {(e.start || e.end) && (
-                    <p className="shrink-0 whitespace-nowrap text-[10.5px] text-neutral-500">
-                      {e.start}
-                      {e.start && e.end ? " – " : ""}
-                      {e.end}
-                    </p>
-                  )}
-                </div>
-                {e.location && <p className="text-[10.5px] text-neutral-500">{e.location}</p>}
-                {visibleBullets(e).length > 0 && (
-                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                    {visibleBullets(e).map((b, i) => (
-                      <li key={i} className="text-[12.5px] leading-snug text-neutral-700">
-                        {b}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {r.skills.length > 0 && (
-        <section>
-          <SectionHeading>Skills</SectionHeading>
-          <div className="flex flex-wrap gap-1.5">
-            {r.skills.map((s) => (
-              <span
-                key={s}
-                className="rounded-full border border-accent-line bg-accent-soft px-2.5 py-0.5 text-[10.5px] text-accent"
-              >
-                {s}
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {r.education.length > 0 && (
-        <section>
-          <SectionHeading>Education</SectionHeading>
-          {r.education.map((e) => (
-            <p key={e.id} className="mb-1 text-[12px] text-neutral-700">
-              <strong>{e.degree}</strong>
-              {e.field ? `, ${e.field}` : ""} — {e.school}{" "}
-              <span className="text-neutral-500">
-                ({e.start}
-                {e.start && e.end ? "–" : ""}
-                {e.end})
-              </span>
-            </p>
-          ))}
-        </section>
-      )}
+      <StackedSections ctx={ctx} />
     </article>
   );
 }

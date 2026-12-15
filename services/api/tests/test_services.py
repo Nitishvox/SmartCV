@@ -1,8 +1,9 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.models import DEFAULT_MODEL, Education, Experience, Resume
+from app.models import AIBuilderMessage, DEFAULT_MODEL, Education, Experience, Resume
 from app.services import ats, safety
+from app.services.ai_builder import chat_with_builder
 from app.services.cover_letter import write_cover_letter
 from app.services.import_parser import parse_resume_text
 from app.services.latex_export import escape_latex, resume_to_latex
@@ -268,4 +269,57 @@ def test_api_export_latex_endpoint():
 
 def test_api_export_latex_rejects_empty_resume():
     res = client.post("/api/export-latex", json={"resume": Resume().model_dump()})
+    assert res.status_code == 422
+
+
+def test_ai_builder_local_asks_about_missing_skills_and_links(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    messages = [
+        AIBuilderMessage(role="user", content="Review my resume against this job description and ask me questions.")
+    ]
+    result = chat_with_builder(sample_resume(), PASTED_JD, messages, DEFAULT_MODEL, api_key=None)
+    assert result.mode == "local-fallback"
+    assert result.questions
+    low = result.reply.lower()
+    assert "kubernetes" in low and "aws" in low
+    assert "missing keywords" in low
+    assert "linkedin" in low
+    assert "questions for you" in low
+
+
+def test_ai_builder_local_drafts_from_user_words_only(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    messages = [
+        AIBuilderMessage(role="user", content="Review my resume against this job description."),
+        AIBuilderMessage(role="assistant", content="Have you used Kubernetes?"),
+        AIBuilderMessage(
+            role="user",
+            content="I built an internal dashboard with React that cut weekly reporting time by 3 hours. My GitHub is github.com/alex.",
+        ),
+    ]
+    result = chat_with_builder(sample_resume(), PASTED_JD, messages, DEFAULT_MODEL, api_key=None)
+    assert result.mode == "local-fallback"
+    assert "Built an internal dashboard with React" in result.reply
+    assert "3 hours" in result.reply
+    assert "github.com/alex" in result.reply
+    assert "Links noted" in result.reply
+    assert result.questions
+
+
+def test_api_ai_builder_endpoint(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    res = client.post("/api/ai-builder", json={
+        "resume": sample_resume().model_dump(),
+        "job_description": PASTED_JD,
+        "messages": [{"role": "user", "content": "Review my resume for this job."}],
+    })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["reply"]
+    assert data["mode"] == "local-fallback"
+    assert data["questions"]
+
+
+def test_api_ai_builder_needs_jd():
+    res = client.post("/api/ai-builder", json={"resume": sample_resume().model_dump(), "messages": []})
     assert res.status_code == 422

@@ -28,10 +28,20 @@ Other deliberate choices:
 - **Real Parser X-Ray** — upload a PDF and read the exact text an ATS extracts.
 - **No invented claims** — `safety.py` flags new numbers, tools, titles and names in every suggestion.
 - **Master resume with toggleable bullets** — hide a bullet for one application, keep it for the next.
-- **Four templates, plus Overleaf** — Single Column (ATS-safe default), Double Column, Timeline,
-  and an Overleaf-style layout. The same React component renders the live preview and the print
-  target. The **Overleaf** tab exports a compilable `.tex` file (classic single-column layout) that
-  you can download and compile on Overleaf with pdfLaTeX. Hidden bullets stay out of the `.tex`.
+- **150 editable templates** — 5 layouts (Single Column, Sidebar, Header Banner, Timeline, Overleaf)
+  × 10 colour palettes × 3 heading styles. One React component renders every template for both
+  the live preview and the print target. The **Design** tab adds full editability: move any
+  section up or down, hide a section, change the font (serif/sans), heading style
+  (rule/band/caps), accent colour (palette or custom) and text density (compact/normal/relaxed).
+  Saved template ids from older versions still work.
+- **Overleaf export** — the Overleaf layout has a matching `.tex` export in the **Overleaf** tab
+  (classic single-column layout). Download it and compile on Overleaf with pdfLaTeX. Hidden
+  bullets stay out of the `.tex`.
+- **AI Builder chat** — a chat tab where an AI agent reads your resume and the job description,
+  asks follow-up questions about the work you did, the results you got and the links to show
+  (LinkedIn, GitHub, portfolio), then drafts bullet descriptions from your answers. Without a
+  Groq key the built-in coach asks the same questions and drafts only from your own words. The
+  agent never invents metrics, tools or links.
 - **ATS job description paste test** — paste a posting in the Scores tab. SmartCV reads the job
   title, seniority, years asked, required skills and nice-to-have skills (before/after the
   "Preferred / Nice to have" heading), then shows matched and missing keywords with the weighted
@@ -149,6 +159,7 @@ cd apps/web && npm run typecheck && npm run build
 | `POST` | `/api/tailor` | Run the tailoring pipeline |
 | `POST` | `/api/score` | Format Score + optional Job Match Score (JD profile included) |
 | `POST` | `/api/export-latex` | Overleaf-ready `.tex` file built from the resume |
+| `POST` | `/api/ai-builder` | AI Builder chat: questions, links prompt and draft descriptions |
 | `POST` | `/api/cover-letter` | Grounded cover letter draft |
 | `POST` | `/api/parse-pdf` | Parser X-Ray: raw extracted PDF text |
 | `POST` | `/api/fetch-jd` | Best-effort fetch + strip of a posting URL |

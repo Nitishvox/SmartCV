@@ -2,11 +2,26 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, Eye, FileCode2, Gauge, Mail, PenLine, Settings2, Upload, Wand2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  Eye,
+  FileCode2,
+  Gauge,
+  LayoutTemplate,
+  Mail,
+  MessagesSquare,
+  PenLine,
+  Settings2,
+  Upload,
+  Wand2,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ResumeCanvas } from "@/components/ResumeCanvas";
+import { AIBuilderPanel } from "@/components/builder/AIBuilderPanel";
 import { ContentPanel } from "@/components/builder/ContentPanel";
 import { CoverLetterPanel } from "@/components/builder/CoverLetterPanel";
+import { DesignPanel } from "@/components/builder/DesignPanel";
 import { ImportPanel } from "@/components/builder/ImportPanel";
 import { OverleafPanel } from "@/components/builder/OverleafPanel";
 import { ScoresPanel } from "@/components/builder/ScoresPanel";
@@ -15,11 +30,20 @@ import { TailorPanel } from "@/components/builder/TailorPanel";
 import { api } from "@/lib/api";
 import { emptyResume, normalizeResume, removeBulletAt, sampleResume, toggleBulletAt } from "@/lib/resume";
 import {
+  DEFAULT_DESIGN,
+  DEFAULT_TEMPLATE_ID,
+  getTemplate,
+  normalizeDesign,
+  resolveTemplateId,
+  type DesignSettings,
+  type SectionId,
+} from "@/lib/templates";
+import {
   DEFAULT_MODEL,
   GROQ_MODELS,
   SAMPLE_JD,
-  TEMPLATES,
   uid,
+  type AIBuilderMessage,
   type AgentResult,
   type BulletSuggestion,
   type CoverLetterResult,
@@ -27,11 +51,19 @@ import {
   type Experience,
   type LatexExport,
   type Resume,
-  type TemplateId,
 } from "@/lib/types";
 
-type Tab = "content" | "tailor" | "scores" | "cover" | "import" | "overleaf" | "settings";
-type Busy = "tailor" | "score" | "fetch" | "pdf" | "import" | "cover" | "latex" | null;
+type Tab =
+  | "content"
+  | "tailor"
+  | "scores"
+  | "cover"
+  | "import"
+  | "design"
+  | "ai"
+  | "overleaf"
+  | "settings";
+type Busy = "tailor" | "score" | "fetch" | "pdf" | "import" | "cover" | "latex" | "ai" | null;
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "content", label: "Content", icon: PenLine },
@@ -39,6 +71,8 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "scores", label: "Scores", icon: Gauge },
   { id: "cover", label: "Cover", icon: Mail },
   { id: "import", label: "Import", icon: Upload },
+  { id: "design", label: "Design", icon: LayoutTemplate },
+  { id: "ai", label: "AI Builder", icon: MessagesSquare },
   { id: "overleaf", label: "Overleaf", icon: FileCode2 },
   { id: "settings", label: "Settings", icon: Settings2 },
 ];
@@ -51,7 +85,9 @@ export default function BuilderPage() {
   const [resume, setResume] = useState<Resume>(sampleResume);
   const [jd, setJd] = useState("");
   const [jdUrl, setJdUrl] = useState("");
-  const [template, setTemplate] = useState<TemplateId>("single");
+  const [template, setTemplate] = useState<string>(DEFAULT_TEMPLATE_ID);
+  const [design, setDesign] = useState<DesignSettings>(DEFAULT_DESIGN);
+  const [aiMessages, setAiMessages] = useState<AIBuilderMessage[]>([]);
   const [tab, setTab] = useState<Tab>("content");
   const [showPreviewMobile, setShowPreviewMobile] = useState(false);
 
@@ -82,8 +118,21 @@ export default function BuilderPage() {
       setGroqKey(localStorage.getItem("smartcv-groq") ?? "");
       const savedModel = localStorage.getItem("smartcv-model");
       if (savedModel && GROQ_MODELS.includes(savedModel)) setModel(savedModel);
-      const savedTemplate = localStorage.getItem("smartcv-template") as TemplateId | null;
-      if (savedTemplate && TEMPLATES.some((t) => t.id === savedTemplate)) setTemplate(savedTemplate);
+      const savedTemplate = localStorage.getItem("smartcv-template");
+      if (savedTemplate) setTemplate(resolveTemplateId(savedTemplate));
+      const savedDesign = localStorage.getItem("smartcv-design");
+      if (savedDesign) setDesign(normalizeDesign(JSON.parse(savedDesign) as Partial<DesignSettings>));
+      const savedChat = localStorage.getItem("smartcv-ai-chat");
+      if (savedChat) {
+        const parsedChat = JSON.parse(savedChat) as AIBuilderMessage[];
+        if (Array.isArray(parsedChat)) {
+          setAiMessages(
+            parsedChat.filter(
+              (m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string",
+            ),
+          );
+        }
+      }
       const savedCover = localStorage.getItem("smartcv-cover");
       if (savedCover) setCover(JSON.parse(savedCover) as CoverLetterResult);
     } catch {
@@ -134,6 +183,22 @@ export default function BuilderPage() {
 
   useEffect(() => {
     try {
+      localStorage.setItem("smartcv-design", JSON.stringify(design));
+    } catch {
+      /* ignore */
+    }
+  }, [design]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("smartcv-ai-chat", JSON.stringify(aiMessages));
+    } catch {
+      /* ignore */
+    }
+  }, [aiMessages]);
+
+  useEffect(() => {
+    try {
       if (cover) localStorage.setItem("smartcv-cover", JSON.stringify(cover));
       else localStorage.removeItem("smartcv-cover");
     } catch {
@@ -142,6 +207,46 @@ export default function BuilderPage() {
   }, [cover]);
 
   const patch = (p: Partial<Resume>) => setResume((r) => ({ ...r, ...p }));
+
+  function moveSection(id: SectionId, direction: -1 | 1) {
+    setDesign((d) => {
+      const order = [...d.sectionOrder];
+      const index = order.indexOf(id);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= order.length) return d;
+      [order[index], order[target]] = [order[target], order[index]];
+      return { ...d, sectionOrder: order };
+    });
+  }
+
+  function toggleSection(id: SectionId) {
+    setDesign((d) => ({
+      ...d,
+      hiddenSections: d.hiddenSections.includes(id)
+        ? d.hiddenSections.filter((s) => s !== id)
+        : [...d.hiddenSections, id],
+    }));
+  }
+
+  async function sendAi(text: string) {
+    if (!jd.trim()) {
+      setError("Paste a job description first — the AI Builder starts from a target job.");
+      return;
+    }
+    const next: AIBuilderMessage[] = [...aiMessages, { role: "user", content: text }];
+    setAiMessages(next);
+    setBusy("ai");
+    setError("");
+    try {
+      const res = await api.aiBuilder(resume, jd, next, model, groqKey || undefined);
+      setAiMessages([...next, { role: "assistant", content: res.reply }]);
+    } catch (e) {
+      setAiMessages(aiMessages);
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   const patchExperience = (id: string, p: Partial<Experience>) =>
     setResume((r) => ({
@@ -244,6 +349,10 @@ export default function BuilderPage() {
                 missing_keywords: scored.missing_keywords,
                 jd_title: scored.jd_title,
                 jd_skills: scored.jd_skills,
+                jd_required_skills: scored.jd_required_skills,
+                jd_preferred_skills: scored.jd_preferred_skills,
+                jd_seniority: scored.jd_seniority,
+                jd_years: scored.jd_years,
               }
             : scored,
         );
@@ -497,6 +606,7 @@ export default function BuilderPage() {
     setResult(null);
     setCover(null);
     setLatex(null);
+    setAiMessages([]);
     setImportNote("");
     setImportWarnings([]);
   }
@@ -512,24 +622,14 @@ export default function BuilderPage() {
           <span className="font-serif text-[16px] font-semibold tracking-tight text-ink">SmartCV</span>
         </Link>
         <span className="hidden text-line sm:inline">|</span>
-        <div className="hidden gap-1 md:flex" role="group" aria-label="Template">
-          {TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                setTemplate(t.id);
-                if (t.id === "latex") setTab("overleaf");
-              }}
-              aria-pressed={template === t.id}
-              className={`rounded-md px-2.5 py-1 text-[12px] font-semibold ${
-                template === t.id ? "bg-ink text-white" : "text-ink-soft hover:bg-paper-2"
-              }`}
-            >
-              {t.name}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          onClick={() => setTab("design")}
+          className="hidden items-center gap-1.5 rounded-md border border-line bg-white px-2.5 py-1 text-[12px] font-semibold text-ink-soft hover:bg-paper-2 md:inline-flex"
+          title="Change template and layout in Design"
+        >
+          <LayoutTemplate size={13} /> {getTemplate(template).name}
+        </button>
         <div className="flex-1" />
         <span className="hidden items-center gap-1.5 text-[11.5px] text-ink-soft lg:flex">
           <span className={`h-2 w-2 rounded-full ${apiOnline ? "bg-accent" : "bg-warn"}`} />
@@ -692,6 +792,30 @@ export default function BuilderPage() {
               />
             )}
 
+            {tab === "design" && (
+              <DesignPanel
+                template={template}
+                onTemplateChange={(id) => setTemplate(resolveTemplateId(id))}
+                design={design}
+                onDesignChange={(patchDesign) => setDesign((d) => ({ ...d, ...patchDesign }))}
+                onMoveSection={moveSection}
+                onToggleSection={toggleSection}
+                onResetDesign={() => setDesign(DEFAULT_DESIGN)}
+              />
+            )}
+
+            {tab === "ai" && (
+              <AIBuilderPanel
+                messages={aiMessages}
+                busy={busy === "ai"}
+                hasJd={Boolean(jd.trim())}
+                hasKey={Boolean(groqKey)}
+                onSend={(text) => void sendAi(text)}
+                onClear={() => setAiMessages([])}
+                onGoToJd={() => setTab("tailor")}
+              />
+            )}
+
             {tab === "overleaf" && (
               <OverleafPanel
                 tex={latex?.tex ?? ""}
@@ -710,8 +834,6 @@ export default function BuilderPage() {
                 onGroqKeyChange={setGroqKey}
                 model={model}
                 onModelChange={setModel}
-                template={template}
-                onTemplateChange={setTemplate}
                 onResetSample={resetSample}
                 onClearAll={clearAll}
               />
@@ -724,7 +846,7 @@ export default function BuilderPage() {
         >
           <div className="mx-auto w-full max-w-[860px] px-4 py-8">
             <div id="resume-print" className="paper-sheet mx-auto w-full max-w-[794px]">
-              <ResumeCanvas resume={resume} template={template} />
+              <ResumeCanvas resume={resume} template={template} design={design} />
             </div>
             <p className="mt-4 text-center text-[11.5px] text-ink-soft">
               Live preview = print output. Free export, no watermark.
