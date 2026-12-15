@@ -62,7 +62,7 @@ jobs:
       - name: Run tests
         run: |
           set +e
-          python -c "import app.main; print('IMPORT_OK')" 2>&1
+          python _dbg2.py 2>&1
           pytest -q > /tmp/pytest.log 2>&1
           EC=$?
           echo "EXIT_CODE=$EC" >> /tmp/pytest.log
