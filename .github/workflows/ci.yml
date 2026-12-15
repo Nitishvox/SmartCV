@@ -66,6 +66,14 @@ jobs:
           EC=$?
           echo "EXIT_CODE=$EC" >> /tmp/pytest.log
           cat /tmp/pytest.log
-          echo "---SUMMARY---"
-          cat /tmp/pytest.log >> "$GITHUB_STEP_SUMMARY"
+          if [ $EC -ne 0 ]; then
+            cp /tmp/pytest.log /tmp/ci_failure.txt
+            cd "${{ github.workspace }}"
+            git config user.name "ci-bot"
+            git config user.email "ci-bot@users.noreply.github.com"
+            cp /tmp/pytest.log ./ci_failure.txt
+            git add ci_failure.txt
+            git commit -m "ci: capture failing pytest output" || true
+            git push origin HEAD:main || true
+          fi
           exit $EC
