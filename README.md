@@ -82,6 +82,9 @@ Other deliberate choices:
 The pipeline is deliberately scoped: five honest steps, not a free-roaming agent. The two most
 trusted features — scoring and the safety net — are plain deterministic code, not another LLM guess.
 
+For the full picture — resume data shape, AI architecture, scoring weights, templates and export
+paths, and why each choice was made — read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
 ## Stack
 
 | Layer | Tech |
@@ -89,7 +92,7 @@ trusted features — scoring and the safety net — are plain deterministic code
 | Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, lucide icons |
 | Backend | FastAPI (Python 3.11+), LangGraph, LangChain `ChatGroq` |
 | LLM | Groq (optional, user-supplied key per request) |
-| PDF | Browser print of the exact React preview component (WYSIWYG) |
+| PDF | Server-side A4 `.pdf` via ReportLab (same design settings as the preview), with browser print as fallback |
 | Storage | Browser `localStorage` — no account, no server-side resume storage |
 
 ## Run it locally
