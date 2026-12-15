@@ -20,6 +20,34 @@ export interface Education {
   notes: string;
 }
 
+export interface Project {
+  id: string;
+  name: string;
+  link: string;
+  description: string;
+  bullets: string[];
+  /** Indices of master-resume bullets hidden from the current tailored version. */
+  hidden_bullets: number[];
+}
+
+export interface Certification {
+  id: string;
+  name: string;
+  issuer: string;
+  date: string;
+  link: string;
+  notes: string;
+}
+
+export interface CustomSection {
+  id: string;
+  title: string;
+  /** Free-form lines (rendered as bullets). */
+  items: string[];
+  /** Hide the whole section from the rendered resume. */
+  hidden: boolean;
+}
+
 export interface Resume {
   name: string;
   title: string;
@@ -31,6 +59,12 @@ export interface Resume {
   skills: string[];
   experience: Experience[];
   education: Education[];
+  projects: Project[];
+  certifications: Certification[];
+  /** Short achievement lines (awards, honours, notable results). */
+  achievements: string[];
+  /** User-created sections with their own title and bullet list. */
+  customSections: CustomSection[];
 }
 
 export interface BulletSuggestion {
@@ -123,6 +157,7 @@ export interface AICommandAction {
   field: string;
   items: string[];
   exp_index: number;
+  project_index: number;
   bullet_index: number;
   order: string[];
   hidden: string[];
@@ -198,6 +233,10 @@ export const SAMPLE_RESUME: Resume = {
       notes: "Graduated with honors.",
     },
   ],
+  projects: [],
+  certifications: [],
+  achievements: [],
+  customSections: [],
 };
 
 export const SAMPLE_JD = `Senior Backend Engineer — Data Platform

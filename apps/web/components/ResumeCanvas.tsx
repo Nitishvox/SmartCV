@@ -1,7 +1,7 @@
 "use client";
 
 import type { Resume } from "@/lib/types";
-import { visibleBullets } from "@/lib/resume";
+import { visibleBullets, visibleProjectBullets } from "@/lib/resume";
 import {
   DEFAULT_DESIGN,
   getTemplate,
@@ -115,11 +115,24 @@ export function ResumeCanvas({
     hidden: new Set(d.hiddenSections),
   };
 
-  if (spec.layout === "sidebar") return <SidebarLayout ctx={ctx} />;
-  if (spec.layout === "banner") return <BannerLayout ctx={ctx} />;
-  if (spec.layout === "timeline") return <TimelineLayout ctx={{ ...ctx, timeline: true }} />;
-  if (spec.layout === "latex") return <LatexLayout ctx={ctx} />;
-  return <SingleLayout ctx={ctx} />;
+  const body =
+    spec.layout === "sidebar" ? <SidebarLayout ctx={ctx} /> :
+    spec.layout === "banner" ? <BannerLayout ctx={ctx} /> :
+    spec.layout === "timeline" ? <TimelineLayout ctx={{ ...ctx, timeline: true }} /> :
+    spec.layout === "latex" ? <LatexLayout ctx={ctx} /> :
+    <SingleLayout ctx={ctx} />;
+
+  // Visual guide showing where the first A4 page ends, so the user can fill
+  // the page without overflowing. Hidden when printing/exporting.
+  return (
+    <div className="relative">
+      {body}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-[297mm] z-10 border-t-2 border-dashed border-red-400/60 print:hidden"
+      />
+    </div>
+  );
 }
 
 function hasContent(ctx: Ctx, id: SectionId): boolean {
@@ -127,7 +140,11 @@ function hasContent(ctx: Ctx, id: SectionId): boolean {
   if (id === "summary") return Boolean(r.summary.trim());
   if (id === "skills") return r.skills.some((s) => s.trim());
   if (id === "experience") return r.experience.length > 0;
-  return r.education.length > 0;
+  if (id === "education") return r.education.length > 0;
+  if (id === "projects") return r.projects.length > 0;
+  if (id === "certifications") return r.certifications.length > 0;
+  if (id === "achievements") return r.achievements.some((a) => a.trim());
+  return false;
 }
 
 function ContactLine({
@@ -219,6 +236,101 @@ function ExperienceList({ ctx }: { ctx: Ctx }) {
   return <>{items}</>;
 }
 
+function ProjectList({ ctx }: { ctx: Ctx }) {
+  const s = spacing(ctx.density);
+  return (
+    <>
+      {ctx.r.projects.map((p) => {
+        const bullets = visibleProjectBullets(p);
+        return (
+          <div key={p.id} className={`avoid-break ${s.role}`}>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className={`${s.text} font-bold leading-snug text-neutral-900`}>
+                {p.link ? (
+                  <a href={p.link} className="hover:underline" style={{ color: ctx.accent }}>
+                    {p.name || "Project"}
+                  </a>
+                ) : (
+                  p.name || "Project"
+                )}
+              </p>
+            </div>
+            {p.description && <p className={`${s.detail} text-neutral-600`}>{p.description}</p>}
+            {bullets.length > 0 && (
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {bullets.map((b, i) => (
+                  <li key={i} className={`${s.text} leading-snug text-neutral-700`}>
+                    {b}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function CertificationList({ ctx }: { ctx: Ctx }) {
+  const s = spacing(ctx.density);
+  return (
+    <>
+      {ctx.r.certifications.map((c) => (
+        <div key={c.id} className="avoid-break mb-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className={`${s.text} font-bold text-neutral-900`}>
+              {c.name || "Certificate"}
+              {c.issuer && <span className="font-normal text-neutral-700"> — {c.issuer}</span>}
+            </p>
+            {c.date && (
+              <p className={`shrink-0 whitespace-nowrap ${s.detail} text-neutral-500`}>{c.date}</p>
+            )}
+          </div>
+          {c.notes && <p className={`${s.detail} text-neutral-600`}>{c.notes}</p>}
+          {c.link && (
+            <p className={`${s.detail} text-neutral-500`}>{c.link}</p>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function AchievementsList({ ctx }: { ctx: Ctx }) {
+  const s = spacing(ctx.density);
+  return (
+    <ul className="list-disc space-y-0.5 pl-5">
+      {ctx.r.achievements.filter((a) => a.trim()).map((a, i) => (
+        <li key={i} className={`${s.text} leading-snug text-neutral-700`}>
+          {a}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CustomSectionsList({ ctx }: { ctx: Ctx }) {
+  const s = spacing(ctx.density);
+  const sections = ctx.r.customSections.filter((sec) => !sec.hidden && sec.items.some((i) => i.trim()));
+  return (
+    <>
+      {sections.map((sec) => (
+        <section key={sec.id} className={s.sec}>
+          <SectionHeading ctx={ctx}>{sec.title || "Additional"}</SectionHeading>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {sec.items.filter((i) => i.trim()).map((item, i) => (
+              <li key={i} className={`${s.text} leading-snug text-neutral-700`}>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
 function EducationList({ ctx }: { ctx: Ctx }) {
   const s = spacing(ctx.density);
   return (
@@ -277,7 +389,11 @@ function SectionBody({ ctx, id }: { ctx: Ctx; id: SectionId }) {
   }
   if (id === "skills") return <SkillsBody ctx={ctx} />;
   if (id === "experience") return <ExperienceList ctx={ctx} />;
-  return <EducationList ctx={ctx} />;
+  if (id === "education") return <EducationList ctx={ctx} />;
+  if (id === "projects") return <ProjectList ctx={ctx} />;
+  if (id === "certifications") return <CertificationList ctx={ctx} />;
+  if (id === "achievements") return <AchievementsList ctx={ctx} />;
+  return null;
 }
 
 function StackedSections({ ctx }: { ctx: Ctx }) {
@@ -292,6 +408,7 @@ function StackedSections({ ctx }: { ctx: Ctx }) {
           </section>
         ),
       )}
+      <CustomSectionsList ctx={ctx} />
     </>
   );
 }
@@ -363,6 +480,7 @@ function SidebarLayout({ ctx }: { ctx: Ctx }) {
               </section>
             ),
           )}
+          <CustomSectionsList ctx={ctx} />
         </div>
       </div>
     </article>

@@ -6,7 +6,7 @@ skills. The result is a best-effort structure the user reviews in the builder.
 from __future__ import annotations
 import re
 
-from ..models import Education, Experience, Resume
+from ..models import Certification, CustomSection, Education, Experience, Project, Resume
 from . import ats
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
@@ -46,12 +46,26 @@ HEADINGS = {
     "core skills": "skills",
     "technologies": "skills",
     "tools": "skills",
-    "projects": "other",
-    "certifications": "other",
-    "awards": "other",
+    "projects": "projects",
+    "project": "projects",
+    "certifications": "certifications",
+    "certification": "certifications",
+    "certificates": "certifications",
+    "certificate": "certifications",
+    "achievements": "achievements",
+    "achievement": "achievements",
+    "awards": "achievements",
+    "award": "achievements",
+    "honors": "achievements",
+    "honor": "achievements",
+    "accomplishments": "achievements",
+    "accomplishment": "achievements",
     "publications": "other",
     "languages": "other",
+    "volunteer": "other",
+    "volunteer experience": "other",
     "interests": "other",
+    "hobbies": "other",
 }
 
 ROLE_WORDS = {
@@ -98,30 +112,56 @@ def _heading_key(line: str) -> str | None:
         return None
     key = re.sub(r"[^a-z ]", "", raw.lower()).strip()
     key = re.sub(r"\s+", " ", key)
-    return HEADINGS.get(key)
+    if key in HEADINGS:
+        return HEADINGS[key]
+    # Fuzzy fallback for combined headings like "Certifications and Activities".
+    if "project" in key:
+        return "projects"
+    if "certif" in key:
+        return "certifications"
+    if "achiev" in key or "award" in key or "honor" in key or "accomplish" in key:
+        return "achievements"
+    if ("publication" in key or "language" in key or "volunteer" in key
+            or "interest" in key or "hobby" in key or "activity" in key or "activities" in key):
+        return "other"
+    return None
 
 
-def _split_sections(lines: list[str]) -> tuple[list[str], dict[str, list[str]]]:
+def _split_sections(lines: list[str]) -> tuple[list[str], dict[str, list[str]], dict[str, list[str]]]:
     preamble: list[str] = []
     sections: dict[str, list[str]] = {}
+    other_sections: dict[str, list[str]] = {}
     current: str | None = None
+    current_other: str | None = None
     for line in lines:
         if not line:
             if current:
                 sections[current].append("")
+            elif current_other is not None:
+                other_sections[current_other].append("")
             else:
                 preamble.append("")
             continue
         heading = _heading_key(line)
         if heading:
-            current = heading
-            sections.setdefault(current, [])
+            if heading == "other":
+                current = None
+                key = re.sub(r"[^a-z ]", "", line.lower()).strip()
+                key = re.sub(r"\s+", " ", key).strip() or "other"
+                current_other = key
+                other_sections.setdefault(current_other, [])
+            else:
+                current = heading
+                current_other = None
+                sections.setdefault(current, [])
             continue
         if current:
             sections[current].append(line)
+        elif current_other is not None:
+            other_sections[current_other].append(line)
         else:
             preamble.append(line)
-    return preamble, sections
+    return preamble, sections, other_sections
 
 
 def _is_contact_line(line: str) -> bool:
@@ -401,14 +441,139 @@ def _education(section_lines: list[str]) -> list[Education]:
     return entries[:4]
 
 
+def _projects(section_lines: list[str]) -> list[Project]:
+    lines = [l.strip() for l in section_lines if l.strip()]
+    if not lines:
+        return []
+    entries: list[Project] = []
+    current: Project | None = None
+    for line in lines:
+        if not line:
+            continue
+        if BULLET_RE.match(line):
+            bullet = BULLET_RE.sub("", line).strip()
+            if current is not None and bullet:
+                current.bullets.append(bullet)
+            elif bullet:
+                # orphan bullet -> new project with default name
+                current = Project(id="", name="Project", link="", description="", bullets=[bullet], hidden_bullets=[])
+                entries.append(current)
+                current = None
+            continue
+        # non-bullet line: finalize previous project, start a new one
+        if current is not None and (current.name or current.bullets):
+            current.bullets = current.bullets[:8]
+            entries.append(current)
+        current = Project(id="", name=line[:120], link="", description="", bullets=[], hidden_bullets=[])
+    if current is not None and (current.name or current.bullets):
+        current.bullets = current.bullets[:8]
+        entries.append(current)
+    cleaned = [p for p in entries if (p.name or p.bullets)]
+    return cleaned[:8]
+
+
+def _certifications(section_lines: list[str]) -> list[Certification]:
+    lines = [l.strip() for l in section_lines if l.strip()]
+    if not lines:
+        return []
+    out: list[Certification] = []
+    seen: set[str] = set()
+    for line in lines:
+        line = BULLET_RE.sub("", line).strip()
+        if not line:
+            continue
+        # Strip a leading "Certifications:" style label.
+        if ":" in line and line.split(":", 1)[0].strip().lower() in ("certifications", "certificates", "certs", "certification"):
+            line = line.split(":", 1)[1].strip()
+            if not line:
+                continue
+        # Skip non-certification activity lines (handled as achievements).
+        low = line.split(":", 1)[0].strip().lower() if ":" in line else ""
+        if low in ("hackathons", "hackathon", "leadership", "activities", "activity", "awards", "award", "honors"):
+            continue
+        # Split on semicolons for compact lists like "Cert A; Cert B".
+        parts = [p.strip() for p in re.split(r"[;]", line) if p.strip()]
+        if len(parts) == 1:
+            parts = [line]
+        for part in parts:
+            # further split on " - " issuer patterns? keep simple: whole part as name
+            name = part.strip(" .-–—•")
+            if not name or len(name) > 120:
+                continue
+            key = name.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(Certification(id="", name=name, issuer="", date="", link="", notes=""))
+    return out[:12]
+
+
+def _achievements(section_lines: list[str]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for line in section_lines:
+        line = line.strip()
+        if not line:
+            continue
+        bullet = BULLET_RE.sub("", line).strip()
+        if not bullet:
+            continue
+        # Handle "Label: item1; item2" by splitting after the colon into separate achievements.
+        if ":" in bullet and len(bullet.split(":", 1)[0].split()) <= 3:
+            label = bullet.split(":", 1)[0].strip()
+            rest = bullet.split(":", 1)[1].strip()
+            for part in re.split(r"[;,]", rest):
+                part = part.strip(" .-–—•")
+                if part:
+                    text = f"{label}: {part}" if label else part
+                    if text.lower() not in seen:
+                        seen.add(text.lower())
+                        out.append(text)
+        else:
+            if bullet.lower() not in seen:
+                seen.add(bullet.lower())
+                out.append(bullet)
+    return out[:20]
+
+
+def _activities_as_achievements(section_lines: list[str]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for line in section_lines:
+        line = BULLET_RE.sub("", line).strip()
+        if not line:
+            continue
+        if ":" in line:
+            label = line.split(":", 1)[0].strip().lower()
+            rest = line.split(":", 1)[1].strip()
+            if label in ("certifications", "certificates", "certs", "certification"):
+                continue
+            if rest:
+                text = f"{label.title()}: {rest}"
+                if text.lower() not in seen:
+                    seen.add(text.lower())
+                    out.append(text)
+        # lines without a colon are skipped here (already handled elsewhere)
+    return out
+
+
 def parse_resume_text(text: str) -> Resume:
     """Best-effort structure from raw resume text. Facts only, no invention."""
     text = (text or "").strip()
     lines = _clean_lines(text)
-    preamble, sections = _split_sections(lines)
+    preamble, sections, other_sections = _split_sections(lines)
     name, title = _name_title(preamble, text)
     email, phone, linkedin = _contact(text)
     location = _location("\n".join(preamble)) or _location(text)
+    # Custom sections from non-standard headings (publications, languages, etc.).
+    custom_sections: list[CustomSection] = []
+    for heading, sec_lines in other_sections.items():
+        items = [BULLET_RE.sub("", l).strip() for l in sec_lines if l.strip()]
+        items = [i for i in items if i]
+        if items or heading:
+            custom_sections.append(CustomSection(
+                id="", title=heading.title() if heading else "Additional", items=items, hidden=False))
+
     return Resume(
         name=name,
         title=title,
@@ -420,4 +585,8 @@ def parse_resume_text(text: str) -> Resume:
         skills=_skills(sections.get("skills", []), text),
         experience=_experience(sections.get("experience", []), text),
         education=_education(sections.get("education", [])),
+        projects=_projects(sections.get("projects", [])),
+        certifications=_certifications(sections.get("certifications", [])),
+        achievements=_achievements(sections.get("achievements", [])) + _activities_as_achievements(sections.get("certifications", [])),
+        customSections=custom_sections,
     )

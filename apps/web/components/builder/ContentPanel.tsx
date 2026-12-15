@@ -3,7 +3,15 @@
 import { Check, Eye, EyeOff, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { SuggestionCard } from "@/components/SuggestionCard";
-import type { BulletSuggestion, Education, Experience, Resume } from "@/lib/types";
+import type {
+  BulletSuggestion,
+  Certification,
+  CustomSection,
+  Education,
+  Experience,
+  Project,
+  Resume,
+} from "@/lib/types";
 
 function Group({
   title,
@@ -46,6 +54,18 @@ export function ContentPanel({
   onToggleBullet,
   onAddEducation,
   onRemoveEducation,
+  onAddProject,
+  onRemoveProject,
+  onPatchProject,
+  onAddProjectBullet,
+  onRemoveProjectBullet,
+  onToggleProjectBullet,
+  onAddCertification,
+  onRemoveCertification,
+  onPatchCertification,
+  onAddCustomSection,
+  onRemoveCustomSection,
+  onPatchCustomSection,
   suggestionFor,
   onAcceptSuggestion,
   onRejectSuggestion,
@@ -61,6 +81,11 @@ export function ContentPanel({
   bulletAiSuggestionFor,
   onAcceptBulletAi,
   onRejectBulletAi,
+  onImproveProjectBullet,
+  improvingProjectBullet = null,
+  projectBulletAiSuggestionFor,
+  onAcceptProjectBulletAi,
+  onRejectProjectBulletAi,
 }: {
   resume: Resume;
   onPatch: (patch: Partial<Resume>) => void;
@@ -73,6 +98,18 @@ export function ContentPanel({
   onToggleBullet: (expId: string, index: number) => void;
   onAddEducation: () => void;
   onRemoveEducation: (id: string) => void;
+  onAddProject: () => void;
+  onRemoveProject: (id: string) => void;
+  onPatchProject: (id: string, patch: Partial<Project>) => void;
+  onAddProjectBullet: (projectId: string) => void;
+  onRemoveProjectBullet: (projectId: string, index: number) => void;
+  onToggleProjectBullet: (projectId: string, index: number) => void;
+  onAddCertification: () => void;
+  onRemoveCertification: (id: string) => void;
+  onPatchCertification: (id: string, patch: Partial<Certification>) => void;
+  onAddCustomSection: () => void;
+  onRemoveCustomSection: (id: string) => void;
+  onPatchCustomSection: (id: string, patch: Partial<CustomSection>) => void;
   suggestionFor: (expIndex: number, bulletIndex: number) => BulletSuggestion | undefined;
   onAcceptSuggestion: (s: BulletSuggestion) => void;
   onRejectSuggestion: (expIndex: number, bulletIndex: number) => void;
@@ -88,18 +125,39 @@ export function ContentPanel({
   bulletAiSuggestionFor?: (expIndex: number, bulletIndex: number) => BulletSuggestion | undefined;
   onAcceptBulletAi?: (expIndex: number, bulletIndex: number) => void;
   onRejectBulletAi?: (expIndex: number, bulletIndex: number) => void;
+  onImproveProjectBullet?: (projectIndex: number, bulletIndex: number) => void;
+  improvingProjectBullet?: string | null;
+  projectBulletAiSuggestionFor?: (projectIndex: number, bulletIndex: number) => BulletSuggestion | undefined;
+  onAcceptProjectBulletAi?: (projectIndex: number, bulletIndex: number) => void;
+  onRejectProjectBulletAi?: (projectIndex: number, bulletIndex: number) => void;
 }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 10000);
     return () => window.clearInterval(t);
   }, []);
+
+  const sectionToggle = (id: string) =>
+    onToggleSection ? (
+      <button
+        type="button"
+        onClick={() => onToggleSection(id)}
+        aria-pressed={hiddenSections.includes(id)}
+        aria-label={hiddenSections.includes(id) ? `Show ${id} section` : `Hide ${id} section`}
+        title={hiddenSections.includes(id) ? "Show section" : "Hide section"}
+        className={`rounded p-1 ${hiddenSections.includes(id) ? "text-ink-soft hover:text-ink" : "text-accent hover:bg-accent-soft"}`}
+      >
+        {hiddenSections.includes(id) ? <EyeOff size={14} /> : <Eye size={14} />}
+      </button>
+    ) : undefined;
+
   return (
     <div className="space-y-7">
       <p className="flex items-center gap-1.5 text-[11px] text-ink-soft">
         <Check size={12} className="text-accent" />
         Saved locally · {savedAt ? formatSaved(savedAt, now) : "just now"}
       </p>
+
       <Group title="Identity">
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
@@ -200,20 +258,7 @@ export function ContentPanel({
 
       <Group
         title="Skills"
-        action={
-          onToggleSection ? (
-            <button
-              type="button"
-              onClick={() => onToggleSection("skills")}
-              aria-pressed={hiddenSections.includes("skills")}
-              aria-label={hiddenSections.includes("skills") ? "Show Skills section" : "Hide Skills section"}
-              title={hiddenSections.includes("skills") ? "Show section" : "Hide section"}
-              className={`rounded p-1 ${hiddenSections.includes("skills") ? "text-ink-soft hover:text-ink" : "text-accent hover:bg-accent-soft"}`}
-            >
-              {hiddenSections.includes("skills") ? <EyeOff size={14} /> : <Eye size={14} />}
-            </button>
-          ) : undefined
-        }
+        action={sectionToggle("skills")}
       >
         <label className="field-label" htmlFor="skills">
           Comma separated
@@ -241,18 +286,7 @@ export function ContentPanel({
         title="Experience"
         action={
           <div className="flex items-center gap-1">
-            {onToggleSection && (
-              <button
-                type="button"
-                onClick={() => onToggleSection("experience")}
-                aria-pressed={hiddenSections.includes("experience")}
-                aria-label={hiddenSections.includes("experience") ? "Show Experience section" : "Hide Experience section"}
-                title={hiddenSections.includes("experience") ? "Show section" : "Hide section"}
-                className={`rounded p-1 ${hiddenSections.includes("experience") ? "text-ink-soft hover:text-ink" : "text-accent hover:bg-accent-soft"}`}
-              >
-                {hiddenSections.includes("experience") ? <EyeOff size={14} /> : <Eye size={14} />}
-              </button>
-            )}
+            {sectionToggle("experience")}
             <button type="button" onClick={onAddExperience} className="btn-quiet flex items-center gap-1 text-[12px]">
               <Plus size={13} /> Add role
             </button>
@@ -416,18 +450,7 @@ export function ContentPanel({
         title="Education"
         action={
           <div className="flex items-center gap-1">
-            {onToggleSection && (
-              <button
-                type="button"
-                onClick={() => onToggleSection("education")}
-                aria-pressed={hiddenSections.includes("education")}
-                aria-label={hiddenSections.includes("education") ? "Show Education section" : "Hide Education section"}
-                title={hiddenSections.includes("education") ? "Show section" : "Hide section"}
-                className={`rounded p-1 ${hiddenSections.includes("education") ? "text-ink-soft hover:text-ink" : "text-accent hover:bg-accent-soft"}`}
-              >
-                {hiddenSections.includes("education") ? <EyeOff size={14} /> : <Eye size={14} />}
-              </button>
-            )}
+            {sectionToggle("education")}
             <button type="button" onClick={onAddEducation} className="btn-quiet flex items-center gap-1 text-[12px]">
               <Plus size={13} /> Add
             </button>
@@ -495,6 +518,308 @@ export function ContentPanel({
                 <Trash2 size={13} /> Remove
               </button>
             </div>
+          </div>
+        ))}
+      </Group>
+
+      <Group
+        title="Projects"
+        action={
+          <div className="flex items-center gap-1">
+            {sectionToggle("projects")}
+            <button type="button" onClick={onAddProject} className="btn-quiet flex items-center gap-1 text-[12px]">
+              <Plus size={13} /> Add
+            </button>
+          </div>
+        }
+      >
+        {resume.projects.length === 0 && (
+          <p className="rounded-lg border border-dashed border-line bg-paper p-3 text-[12px] text-ink-soft">
+            No projects yet. Add one to show what you built.
+          </p>
+        )}
+
+        {resume.projects.map((proj, pi) => {
+          const hidden = new Set(proj.hidden_bullets ?? []);
+          return (
+            <div key={proj.id} className="rounded-xl border border-line bg-white p-3">
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  aria-label="Project name"
+                  className="field-input col-span-2"
+                  placeholder="Project name"
+                  value={proj.name}
+                  onChange={(e) => onPatchProject(proj.id, { name: e.target.value })}
+                />
+                <input
+                  aria-label="Project link"
+                  className="field-input col-span-2"
+                  placeholder="Link (optional)"
+                  value={proj.link}
+                  onChange={(e) => onPatchProject(proj.id, { link: e.target.value })}
+                />
+                <textarea
+                  rows={2}
+                  aria-label="Project description"
+                  className="field-input col-span-2"
+                  placeholder="Short description"
+                  value={proj.description}
+                  onChange={(e) => onPatchProject(proj.id, { description: e.target.value })}
+                />
+              </div>
+
+              <div className="mt-3 space-y-2">
+                {proj.bullets.map((bullet, bi) => {
+                  const isHidden = hidden.has(bi);
+                  return (
+                    <div
+                      key={bi}
+                      className={`rounded-lg border p-2 ${isHidden ? "border-dashed border-line bg-paper" : "border-transparent"}`}
+                    >
+                      <div className="flex items-start gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onToggleProjectBullet(proj.id, bi)}
+                          aria-pressed={!isHidden}
+                          aria-label={isHidden ? "Show bullet" : "Hide bullet"}
+                          title={isHidden ? "Show on this version" : "Hide from this version"}
+                          className={`mt-1 rounded p-1 ${isHidden ? "text-ink-soft hover:text-ink" : "text-accent hover:bg-accent-soft"}`}
+                        >
+                          {isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+                        </button>
+                        <textarea
+                          rows={2}
+                          aria-label={`Project bullet ${bi + 1}`}
+                          className={`field-input flex-1 ${isHidden ? "opacity-60" : ""}`}
+                          value={bullet}
+                          onChange={(e) =>
+                            onPatchProject(proj.id, {
+                              bullets: proj.bullets.map((b, i) => (i === bi ? e.target.value : b)),
+                            })
+                          }
+                        />
+                        {onImproveProjectBullet && !isHidden && (
+                          <button
+                            type="button"
+                            onClick={() => onImproveProjectBullet(pi, bi)}
+                            disabled={improvingProjectBullet === `${pi}:${bi}`}
+                            aria-label="Improve this bullet with AI"
+                            title="Improve this bullet"
+                            className="mt-1 rounded p-1 text-ink-soft hover:text-accent disabled:opacity-50"
+                          >
+                            {improvingProjectBullet === `${pi}:${bi}` ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <Sparkles size={14} />
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onRemoveProjectBullet(proj.id, bi)}
+                          aria-label="Remove bullet"
+                          className="mt-1 rounded p-1 text-ink-soft hover:text-danger"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      {isHidden && (
+                        <p className="ml-7 mt-1 text-[10.5px] text-ink-soft">
+                          Hidden from this version — still saved in your master resume.
+                        </p>
+                      )}
+                      {!isHidden && projectBulletAiSuggestionFor?.(pi, bi) && (
+                        <div className="ml-7 mt-2">
+                          <SuggestionCard
+                            s={projectBulletAiSuggestionFor(pi, bi)!}
+                            onAccept={() => onAcceptProjectBulletAi?.(pi, bi)}
+                            onReject={() => onRejectProjectBulletAi?.(pi, bi)}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-2 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => onAddProjectBullet(proj.id)}
+                  className="btn-quiet flex items-center gap-1 text-[12px]"
+                >
+                  <Plus size={13} /> Bullet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRemoveProject(proj.id)}
+                  className="flex items-center gap-1 text-[12px] font-semibold text-danger hover:underline"
+                >
+                  <Trash2 size={13} /> Remove project
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </Group>
+
+      <Group
+        title="Certifications"
+        action={
+          <div className="flex items-center gap-1">
+            {sectionToggle("certifications")}
+            <button type="button" onClick={onAddCertification} className="btn-quiet flex items-center gap-1 text-[12px]">
+              <Plus size={13} /> Add
+            </button>
+          </div>
+        }
+      >
+        {resume.certifications.length === 0 && (
+          <p className="rounded-lg border border-dashed border-line bg-paper p-3 text-[12px] text-ink-soft">
+            No certifications yet.
+          </p>
+        )}
+
+        {resume.certifications.map((cert) => (
+          <div key={cert.id} className="rounded-xl border border-line bg-white p-3">
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                aria-label="Certificate name"
+                className="field-input col-span-2"
+                placeholder="Certificate / course name"
+                value={cert.name}
+                onChange={(e) => onPatchCertification(cert.id, { name: e.target.value })}
+              />
+              <input
+                aria-label="Issuer"
+                className="field-input"
+                placeholder="Issuer"
+                value={cert.issuer}
+                onChange={(e) => onPatchCertification(cert.id, { issuer: e.target.value })}
+              />
+              <input
+                aria-label="Date"
+                className="field-input"
+                placeholder="Date (2024)"
+                value={cert.date}
+                onChange={(e) => onPatchCertification(cert.id, { date: e.target.value })}
+              />
+              <input
+                aria-label="Certificate link"
+                className="field-input col-span-2"
+                placeholder="Link (optional)"
+                value={cert.link}
+                onChange={(e) => onPatchCertification(cert.id, { link: e.target.value })}
+              />
+              <input
+                aria-label="Certificate notes"
+                className="field-input col-span-2"
+                placeholder="Notes"
+                value={cert.notes}
+                onChange={(e) => onPatchCertification(cert.id, { notes: e.target.value })}
+              />
+            </div>
+            <div className="mt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => onRemoveCertification(cert.id)}
+                className="flex items-center gap-1 text-[12px] font-semibold text-danger hover:underline"
+              >
+                <Trash2 size={13} /> Remove
+              </button>
+            </div>
+          </div>
+        ))}
+      </Group>
+
+      <Group
+        title="Achievements"
+        action={sectionToggle("achievements")}
+      >
+        <label className="field-label" htmlFor="achievements">
+          One per line
+        </label>
+        <textarea
+          id="achievements"
+          rows={3}
+          className="field-input"
+          value={resume.achievements.join("\n")}
+          onChange={(e) =>
+            onPatch({
+              achievements: e.target.value
+                .split("\n")
+                .map((s) => s.trim())
+                .filter(Boolean),
+            })
+          }
+        />
+        <p className="text-[11px] text-ink-soft">
+          Awards, honours, notable results. One per line.
+        </p>
+      </Group>
+
+      <Group
+        title="Custom sections"
+        action={
+          <button type="button" onClick={onAddCustomSection} className="btn-quiet flex items-center gap-1 text-[12px]">
+            <Plus size={13} /> Add section
+          </button>
+        }
+      >
+        {resume.customSections.length === 0 && (
+          <p className="rounded-lg border border-dashed border-line bg-paper p-3 text-[12px] text-ink-soft">
+            Create your own section (e.g. Volunteer work, Publications, Languages).
+          </p>
+        )}
+
+        {resume.customSections.map((sec) => (
+          <div key={sec.id} className="rounded-xl border border-line bg-white p-3">
+            <div className="flex items-center gap-2">
+              <input
+                aria-label="Section title"
+                className="field-input flex-1"
+                placeholder="Section title"
+                value={sec.title}
+                onChange={(e) => onPatchCustomSection(sec.id, { title: e.target.value })}
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  onPatchCustomSection(sec.id, { hidden: !sec.hidden })
+                }
+                aria-pressed={!sec.hidden}
+                aria-label={sec.hidden ? "Show section" : "Hide section"}
+                title={sec.hidden ? "Show section" : "Hide section"}
+                className={`rounded p-1 ${sec.hidden ? "text-ink-soft hover:text-ink" : "text-accent hover:bg-accent-soft"}`}
+              >
+                {sec.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => onRemoveCustomSection(sec.id)}
+                aria-label="Remove section"
+                className="rounded p-1 text-ink-soft hover:text-danger"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+            <label className="field-label mt-2" htmlFor={`custom-${sec.id}`}>
+              One item per line
+            </label>
+            <textarea
+              id={`custom-${sec.id}`}
+              rows={3}
+              className="field-input"
+              value={sec.items.join("\n")}
+              onChange={(e) =>
+                onPatchCustomSection(sec.id, {
+                  items: e.target.value
+                    .split("\n")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
           </div>
         ))}
       </Group>

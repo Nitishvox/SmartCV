@@ -19,7 +19,7 @@ from ..models import (
 )
 from . import ats, safety
 
-SECTIONS = ("summary", "skills", "experience", "education")
+SECTIONS = ("summary", "skills", "experience", "education", "projects", "certifications", "achievements")
 KINDS = SECTIONS + (
     "title", "contact", "bullet", "section_order", "hidden_sections",
     "density", "font", "heading", "accent",
@@ -41,6 +41,18 @@ _SECTION_WORDS = {
     "education": "education",
     "school": "education",
     "degree": "education",
+    "projects": "projects",
+    "project": "projects",
+    "portfolio": "projects",
+    "certifications": "certifications",
+    "certification": "certifications",
+    "certificate": "certifications",
+    "certificates": "certifications",
+    "course": "certifications",
+    "achievements": "achievements",
+    "achievement": "achievements",
+    "awards": "achievements",
+    "award": "achievements",
 }
 
 _COLORS = {
@@ -61,8 +73,8 @@ Allowed actions (use only what the command asks for, max 6):
 {"kind":"title","text":"<headline under the name>"}
 {"kind":"contact","field":"linkedin|email|phone|location","text":"<value>"}
 {"kind":"skills","items":["<skill>", "..."]}
-{"kind":"bullet","exp_index":<role index>,"bullet_index":<index, or -1 to add>,"text":"<bullet>"}
-{"kind":"section_order","order":["summary","skills","experience","education"]}
+{"kind":"bullet","exp_index":<role index>,"project_index":<project index or -1>,"bullet_index":<index, or -1 to add>,"text":"<bullet>"}
+{"kind":"section_order","order":["summary","skills","experience","education","projects","certifications","achievements"]}
 {"kind":"hidden_sections","hidden":["summary","skills","experience","education"]}
 {"kind":"density","value":"compact|normal|relaxed"}
 {"kind":"font","value":"auto|serif|sans"}
@@ -163,6 +175,29 @@ def _weak_bullet_actions(r: Resume) -> list[AICommandAction]:
             actions.append(AICommandAction(
                 kind="bullet", exp_index=ei, bullet_index=bi, text=text,
                 label=f"Tighten bullet {bi + 1} in {exp.role or f'role {ei + 1}'}",
+            ))
+            if len(actions) >= 4:
+                return actions
+    return actions
+
+
+def _weak_project_bullet_actions(r: Resume) -> list[AICommandAction]:
+    actions: list[AICommandAction] = []
+    for pi, proj in enumerate(r.projects):
+        hidden = set(proj.hidden_bullets or [])
+        for bi, bullet in enumerate(proj.bullets):
+            if bi in hidden or not bullet.strip():
+                continue
+            if not ats._WEAK_OPENERS.search(bullet.strip()):
+                continue
+            text = ats._WEAK_OPENERS.sub("", bullet.strip()).strip()
+            text = re.sub(r"(?i)^helped with\s+", "Supported ", text)
+            if not text:
+                continue
+            text = text[:1].upper() + text[1:]
+            actions.append(AICommandAction(
+                kind="bullet", exp_index=-1, project_index=pi, bullet_index=bi, text=text,
+                label=f"Tighten bullet {bi + 1} in {proj.name or f'project {pi + 1}'}",
             ))
             if len(actions) >= 4:
                 return actions
@@ -278,6 +313,7 @@ def _local_command(r: Resume, jd: str, command: str, design: DesignState) -> AIC
     # -------------------------------------------------------------- bullets
     if re.search(r"\bbullets?\b|\bdescribe\b|\bdescription\b|\bstronger\b|\brewrite\b", cmd):
         bullet_actions = _weak_bullet_actions(r)
+        bullet_actions += _weak_project_bullet_actions(r)
         if bullet_actions:
             actions += bullet_actions
         else:
@@ -376,21 +412,37 @@ def _sanitize(raw_actions: list, r: Resume, design: DesignState) -> tuple[list[A
         elif kind == "bullet":
             try:
                 ei = int(raw.get("exp_index", -1))
+                pi = int(raw.get("project_index", -1))
                 bi = int(raw.get("bullet_index", -1))
             except (TypeError, ValueError):
                 continue
             text = str(raw.get("text", "")).strip()[:600]
-            if not text or ei < 0 or ei >= len(r.experience):
+            if not text:
                 continue
-            original = ""
-            if 0 <= bi < len(r.experience[ei].bullets):
-                original = r.experience[ei].bullets[bi]
-            status, notes = safety.check(original, text, allowed_skills)
-            role = r.experience[ei].role or f"role {ei + 1}"
-            out.append(AICommandAction(
-                kind="bullet", exp_index=ei, bullet_index=bi, text=text,
-                flagged=status == "flagged", notes=notes,
-                label=(f"Replace bullet {bi + 1} in {role}" if bi >= 0 else f"Add bullet to {role}")))
+            if pi >= 0:
+                if pi >= len(r.projects):
+                    continue
+                original = ""
+                if 0 <= bi < len(r.projects[pi].bullets):
+                    original = r.projects[pi].bullets[bi]
+                status, notes = safety.check(original, text, allowed_skills)
+                name = r.projects[pi].name or f"project {pi + 1}"
+                out.append(AICommandAction(
+                    kind="bullet", exp_index=-1, project_index=pi, bullet_index=bi, text=text,
+                    flagged=status == "flagged", notes=notes,
+                    label=(f"Replace bullet {bi + 1} in {name}" if bi >= 0 else f"Add bullet to {name}")))
+            else:
+                if ei < 0 or ei >= len(r.experience):
+                    continue
+                original = ""
+                if 0 <= bi < len(r.experience[ei].bullets):
+                    original = r.experience[ei].bullets[bi]
+                status, notes = safety.check(original, text, allowed_skills)
+                role = r.experience[ei].role or f"role {ei + 1}"
+                out.append(AICommandAction(
+                    kind="bullet", exp_index=ei, project_index=-1, bullet_index=bi, text=text,
+                    flagged=status == "flagged", notes=notes,
+                    label=(f"Replace bullet {bi + 1} in {role}" if bi >= 0 else f"Add bullet to {role}")))
         elif kind == "section_order":
             wanted = [str(s).strip().lower() for s in (raw.get("order") or [])]
             new_order = [s for s in wanted if s in SECTIONS]
@@ -450,6 +502,9 @@ def _groq_command(r: Resume, jd: str, command: str, design: DesignState, model: 
         "ROLE INDEXES (for bullet actions):\n"
         + "\n".join(f"{i}: {e.role or 'role'} at {e.company or 'company'} — {len(e.bullets)} bullet(s)"
                     for i, e in enumerate(r.experience)) + "\n\n"
+        "PROJECT INDEXES (for bullet actions on projects):\n"
+        + "\n".join(f"{i}: {p.name or 'project'} — {len(p.bullets)} bullet(s)"
+                    for i, p in enumerate(r.projects)) + "\n\n"
         "CURRENT DESIGN: order=" + ",".join(design.section_order)
         + " hidden=" + (",".join(design.hidden_sections) or "none")
         + " density=" + design.density + " font=" + design.font

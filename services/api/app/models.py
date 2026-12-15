@@ -28,6 +28,31 @@ class Education(BaseModel):
     notes: str = ""
 
 
+class Project(BaseModel):
+    id: str = ""
+    name: str = ""
+    link: str = ""
+    description: str = ""
+    bullets: list[str] = Field(default_factory=list)
+    hidden_bullets: list[int] = Field(default_factory=list)
+
+
+class Certification(BaseModel):
+    id: str = ""
+    name: str = ""
+    issuer: str = ""
+    date: str = ""
+    link: str = ""
+    notes: str = ""
+
+
+class CustomSection(BaseModel):
+    id: str = ""
+    title: str = ""
+    items: list[str] = Field(default_factory=list)
+    hidden: bool = False
+
+
 class Resume(BaseModel):
     name: str = ""
     title: str = ""
@@ -39,6 +64,10 @@ class Resume(BaseModel):
     skills: list[str] = Field(default_factory=list)
     experience: list[Experience] = Field(default_factory=list)
     education: list[Education] = Field(default_factory=list)
+    projects: list[Project] = Field(default_factory=list)
+    certifications: list[Certification] = Field(default_factory=list)
+    achievements: list[str] = Field(default_factory=list)
+    customSections: list[CustomSection] = Field(default_factory=list)
 
 
 class BulletSuggestion(BaseModel):
@@ -151,6 +180,7 @@ class AICommandAction(BaseModel):
     field: str = ""  # contact field: linkedin | email | phone | location
     items: list[str] = Field(default_factory=list)
     exp_index: int = -1
+    project_index: int = -1
     bullet_index: int = -1  # -1 means add a new bullet
     order: list[str] = Field(default_factory=list)
     hidden: list[str] = Field(default_factory=list)

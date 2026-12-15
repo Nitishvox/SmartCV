@@ -1,4 +1,4 @@
-import { SAMPLE_RESUME, uid, type Education, type Experience, type Resume } from "./types";
+import { SAMPLE_RESUME, uid, type Certification, type CustomSection, type Education, type Experience, type Project, type Resume } from "./types";
 
 function normalizeExperience(e: Partial<Experience>): Experience {
   return {
@@ -27,6 +27,39 @@ function normalizeEducation(e: Partial<Education>): Education {
   };
 }
 
+function normalizeProject(p: Partial<Project>): Project {
+  return {
+    id: p.id || uid(),
+    name: p.name ?? "",
+    link: p.link ?? "",
+    description: p.description ?? "",
+    bullets: Array.isArray(p.bullets) ? p.bullets.map((b) => (typeof b === "string" ? b : "")) : [],
+    hidden_bullets: Array.isArray(p.hidden_bullets)
+      ? p.hidden_bullets.filter((i): i is number => Number.isInteger(i) && i >= 0)
+      : [],
+  };
+}
+
+function normalizeCertification(c: Partial<Certification>): Certification {
+  return {
+    id: c.id || uid(),
+    name: c.name ?? "",
+    issuer: c.issuer ?? "",
+    date: c.date ?? "",
+    link: c.link ?? "",
+    notes: c.notes ?? "",
+  };
+}
+
+function normalizeCustomSection(s: Partial<CustomSection>): CustomSection {
+  return {
+    id: s.id || uid(),
+    title: s.title ?? "",
+    items: Array.isArray(s.items) ? s.items.map((i) => (typeof i === "string" ? i : "")) : [],
+    hidden: Boolean(s.hidden),
+  };
+}
+
 /** Make saved or imported data safe to render, including older resumes without hidden_bullets. */
 export function normalizeResume(input: Partial<Resume> | null | undefined): Resume {
   const base = input ?? {};
@@ -43,12 +76,39 @@ export function normalizeResume(input: Partial<Resume> | null | undefined): Resu
       : [],
     experience: Array.isArray(base.experience) ? base.experience.map(normalizeExperience) : [],
     education: Array.isArray(base.education) ? base.education.map(normalizeEducation) : [],
+    projects: Array.isArray(base.projects) ? base.projects.map(normalizeProject) : [],
+    certifications: Array.isArray(base.certifications) ? base.certifications.map(normalizeCertification) : [],
+    achievements: Array.isArray(base.achievements)
+      ? base.achievements.filter((s): s is string => typeof s === "string")
+      : [],
+    customSections: Array.isArray(base.customSections) ? base.customSections.map(normalizeCustomSection) : [],
   };
 }
 
 export function visibleBullets(exp: Experience): string[] {
   const hidden = new Set(exp.hidden_bullets ?? []);
   return exp.bullets.filter((b, i) => !hidden.has(i) && b.trim().length > 0);
+}
+
+export function visibleProjectBullets(p: Project): string[] {
+  const hidden = new Set(p.hidden_bullets ?? []);
+  return p.bullets.filter((b, i) => !hidden.has(i) && b.trim().length > 0);
+}
+
+export function toggleBulletAtProject(p: Project, index: number): Project {
+  const hidden = new Set(p.hidden_bullets ?? []);
+  if (hidden.has(index)) hidden.delete(index);
+  else hidden.add(index);
+  return { ...p, hidden_bullets: [...hidden].sort((a, b) => a - b) };
+}
+
+export function removeBulletAtProject(p: Project, index: number): Project {
+  const hidden = new Set(p.hidden_bullets ?? []);
+  const bullets = p.bullets.filter((_, i) => i !== index);
+  const remapped = [...hidden]
+    .filter((i) => i !== index)
+    .map((i) => (i > index ? i - 1 : i));
+  return { ...p, bullets, hidden_bullets: remapped.sort((a, b) => a - b) };
 }
 
 export function toggleBulletAt(exp: Experience, index: number): Experience {
@@ -79,6 +139,10 @@ export function emptyResume(): Resume {
     skills: [],
     experience: [],
     education: [],
+    projects: [],
+    certifications: [],
+    achievements: [],
+    customSections: [],
   };
 }
 

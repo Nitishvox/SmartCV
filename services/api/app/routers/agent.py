@@ -76,7 +76,7 @@ def ai_builder(req: AIBuilderRequest):
     if not req.job_description.strip():
         raise HTTPException(422, "Paste a job description first — the AI Builder starts from a target job.")
     r = req.resume
-    if not (r.name.strip() or r.skills or r.experience or r.summary.strip()):
+    if not (r.name.strip() or r.skills or r.experience or r.projects or r.certifications or r.achievements or r.customSections or r.summary.strip()):
         raise HTTPException(422, "Add or import a resume first — the AI Builder reads your resume.")
     messages = [m for m in req.messages if m.content.strip()][-16:]
     return chat_with_builder(r, req.job_description, messages, req.model, req.groq_api_key)
@@ -89,7 +89,7 @@ def ai_command(req: AICommandRequest):
     if not req.command.strip():
         raise HTTPException(422, "Type a command first, for example “fill my page” or “move education up”.")
     r = req.resume
-    if not (r.name.strip() or r.skills or r.experience or r.summary.strip()):
+    if not (r.name.strip() or r.skills or r.experience or r.projects or r.certifications or r.achievements or r.customSections or r.summary.strip()):
         raise HTTPException(422, "Add or import a resume first — commands read your resume.")
     return run_command(r, req.job_description, req.command.strip(), req.design,
                        req.model, req.groq_api_key)
@@ -99,7 +99,7 @@ def ai_command(req: AICommandRequest):
 def export_latex(req: LatexRequest):
     """Return an Overleaf-ready .tex file built from the current resume."""
     r = req.resume
-    if not (r.name.strip() or r.skills or r.experience or r.education or r.summary.strip()):
+    if not (r.name.strip() or r.skills or r.experience or r.education or r.projects or r.certifications or r.achievements or r.customSections or r.summary.strip()):
         raise HTTPException(422, "Add your name, skills or a role before exporting LaTeX.")
     tex = resume_to_latex(r)
     warnings: list[str] = []
@@ -114,7 +114,7 @@ def export_latex(req: LatexRequest):
 def export_pdf(req: PdfRequest):
     """Return a real A4 .pdf file the browser saves as a download."""
     r = req.resume
-    if not (r.name.strip() or r.skills or r.experience or r.education or r.summary.strip()):
+    if not (r.name.strip() or r.skills or r.experience or r.education or r.projects or r.certifications or r.achievements or r.customSections or r.summary.strip()):
         raise HTTPException(422, "Add your name, skills or a role before downloading a PDF.")
     try:
         data = resume_to_pdf(r, req)

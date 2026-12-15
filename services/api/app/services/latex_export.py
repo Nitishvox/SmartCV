@@ -7,7 +7,7 @@ out, exactly like the live preview and PDF print.
 from __future__ import annotations
 import re
 from ..models import Resume
-from .ats import visible_bullets
+from .ats import visible_bullets, visible_project_bullets
 
 _LATEX_ESCAPES = {
     "\\": r"\textbackslash{}",
@@ -201,6 +201,68 @@ def resume_to_latex(r: Resume) -> str:
                     lines.append(r"        \resumeItem{" + escape_latex(bullet) + "}")
                 lines.append(r"      \resumeItemListEnd")
         lines.append(r"  \resumeSubHeadingListEnd")
+        lines.append("")
+
+    # ---- Projects
+    if r.projects:
+        lines.append(r"\section{Projects}")
+        lines.append(r"  \resumeSubHeadingListStart")
+        for proj in r.projects:
+            name = escape_latex(proj.name) or "Project"
+            link = proj.link.strip()
+            head = _link(link, name) if link else name
+            dates = ""
+            lines.append(
+                r"    \resumeSubheading"
+                + "\n      {" + head + "}{" + dates + "}"
+                + "\n      {" + escape_latex(proj.description) + "}{" + escape_latex(proj.link) + "}"
+            )
+            bullets = visible_project_bullets(proj)
+            if bullets:
+                lines.append(r"      \resumeItemListStart")
+                for bullet in bullets:
+                    lines.append(r"        \resumeItem{" + escape_latex(bullet) + "}")
+                lines.append(r"      \resumeItemListEnd")
+        lines.append(r"  \resumeSubHeadingListEnd")
+        lines.append("")
+
+    # ---- Certifications
+    if r.certifications:
+        lines.append(r"\section{Certifications}")
+        lines.append(r"  \resumeSubHeadingListStart")
+        for cert in r.certifications:
+            name = escape_latex(cert.name) or "Certificate"
+            issuer = escape_latex(cert.issuer)
+            dates = escape_latex(cert.date)
+            lines.append(
+                r"    \resumeSubheading"
+                + "\n      {" + name + "}{" + dates + "}"
+                + "\n      {" + issuer + "}{" + escape_latex(cert.notes) + "}"
+            )
+        lines.append(r"  \resumeSubHeadingListEnd")
+        lines.append("")
+
+    # ---- Achievements
+    if r.achievements:
+        lines.append(r"\section{Achievements}")
+        lines.append(r"  \begin{itemize}")
+        for a in r.achievements:
+            if a.strip():
+                lines.append(r"    \resumeItem{" + escape_latex(a) + "}")
+        lines.append(r"  \end{itemize}")
+        lines.append("")
+
+    # ---- Custom sections
+    for sec in r.customSections:
+        if sec.hidden or not sec.items:
+            continue
+        title = escape_latex(sec.title) or "Additional"
+        lines.append(r"\section{" + title + "}")
+        lines.append(r"  \begin{itemize}")
+        for item in sec.items:
+            if item.strip():
+                lines.append(r"    \resumeItem{" + escape_latex(item) + "}")
+        lines.append(r"  \end{itemize}")
         lines.append("")
 
     # ---- Education

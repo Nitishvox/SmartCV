@@ -228,7 +228,10 @@ def structure_resume(text: str, model: str, api_key: str | None) -> ImportResult
              "Extract a resume into JSON ONLY, using exactly this shape: "
              '{{"name":str,"title":str,"email":str,"phone":str,"location":str,"linkedin":str,"summary":str,'
              '"skills":[str],"experience":[{{"role":str,"company":str,"location":str,"start":str,"end":str,"bullets":[str]}}],'
-             '"education":[{{"school":str,"degree":str,"field":str,"start":str,"end":str,"notes":str}}]}}. '
+             '"education":[{{"school":str,"degree":str,"field":str,"start":str,"end":str,"notes":str}}],'
+             '"projects":[{{"name":str,"link":str,"description":str,"bullets":[str]}}],'
+             '"certifications":[{{"name":str,"issuer":str,"date":str,"link":str,"notes":str}}],'
+             '"achievements":[str],"customSections":[{{"title":str,"items":[str],"hidden":bool}}]}}. '
              "Copy facts verbatim from the text; never invent employers, dates, metrics or skills. "
              "Missing fields become empty strings or empty lists."),
             ("human", "RESUME TEXT:\n{text}"),
@@ -237,6 +240,14 @@ def structure_resume(text: str, model: str, api_key: str | None) -> ImportResult
         out.setdefault("experience", [])
         out.setdefault("education", [])
         out.setdefault("skills", [])
+        out.setdefault("projects", [])
+        out.setdefault("certifications", [])
+        out.setdefault("achievements", [])
+        out.setdefault("customSections", [])
+        # Ensure nested list items are dicts; drop malformed entries.
+        for key in ("experience", "education", "projects", "certifications", "customSections"):
+            if not isinstance(out.get(key), list):
+                out[key] = []
         return ImportResult(resume=Resume(**out), mode="groq")
     except Exception as exc:
         return ImportResult(

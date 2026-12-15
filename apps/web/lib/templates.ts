@@ -8,7 +8,7 @@
 export type LayoutId = "single" | "sidebar" | "banner" | "timeline" | "latex";
 export type FontId = "serif" | "sans";
 export type HeadingStyle = "rule" | "band" | "caps";
-export type SectionId = "summary" | "skills" | "experience" | "education";
+export type SectionId = "summary" | "skills" | "experience" | "education" | "projects" | "certifications" | "achievements";
 export type Density = "compact" | "normal" | "relaxed";
 
 export interface Palette {
@@ -107,6 +107,9 @@ export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
   { id: "skills", label: "Skills", hint: "Plain-text skill list" },
   { id: "experience", label: "Experience", hint: "Roles and bullets" },
   { id: "education", label: "Education", hint: "School and degree" },
+  { id: "projects", label: "Projects", hint: "Things you built or shipped" },
+  { id: "certifications", label: "Certifications", hint: "Certificates and courses" },
+  { id: "achievements", label: "Achievements", hint: "Awards and notable results" },
 ];
 
 export const SECTION_LABELS: Record<SectionId, string> = {
@@ -114,9 +117,12 @@ export const SECTION_LABELS: Record<SectionId, string> = {
   skills: "Skills",
   experience: "Experience",
   education: "Education",
+  projects: "Projects",
+  certifications: "Certifications",
+  achievements: "Achievements",
 };
 
-export const DEFAULT_SECTION_ORDER: SectionId[] = ["summary", "skills", "experience", "education"];
+export const DEFAULT_SECTION_ORDER: SectionId[] = ["summary", "skills", "experience", "education", "projects", "certifications", "achievements"];
 
 export interface DesignSettings {
   sectionOrder: SectionId[];

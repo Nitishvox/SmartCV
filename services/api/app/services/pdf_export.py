@@ -25,7 +25,7 @@ from reportlab.platypus import (
 )
 
 from ..models import PdfRequest, Resume
-from .ats import visible_bullets
+from .ats import visible_bullets, visible_project_bullets
 
 _LAYOUTS = ("single", "sidebar", "banner", "timeline", "latex")
 _HEADINGS = ("rule", "band", "caps")
@@ -43,6 +43,9 @@ _SECTION_LABELS = {
     "skills": "Skills",
     "experience": "Experience",
     "education": "Education",
+    "projects": "Projects",
+    "certifications": "Certifications",
+    "achievements": "Achievements",
 }
 _SIDE_SECTIONS = ("skills", "education")
 
@@ -154,6 +157,12 @@ class _Story:
             return any(s.strip() for s in r.skills)
         if sid == "experience":
             return bool(r.experience)
+        if sid == "projects":
+            return bool(r.projects)
+        if sid == "certifications":
+            return bool(r.certifications)
+        if sid == "achievements":
+            return any(a.strip() for a in r.achievements)
         return bool(r.education)
 
     def heading_flow(self, sid: str) -> list:
@@ -216,6 +225,41 @@ class _Story:
                 style = ParagraphStyle("skill", parent=self.st_body, spaceAfter=0.8)
                 return [Paragraph(xml_escape(s), style) for s in skills]
             return [Paragraph(xml_escape("  \u00b7  ".join(skills)), self.st_body)]
+        if sid == "projects":
+            out: list = []
+            for proj in r.projects:
+                name = _clean(proj.name) or "Project"
+                left = f"<b>{xml_escape(name)}</b>"
+                if proj.description.strip():
+                    left += f' <font color="#595959">- {xml_escape(_clean(proj.description))}</font>'
+                out.append(self.date_row(left, _clean(proj.link)))
+                bullets = [_clean(b) for b in visible_project_bullets(proj) if b.strip()]
+                if bullets:
+                    out.append(Spacer(1, 1.5))
+                    for bullet in bullets:
+                        out.append(Paragraph(xml_escape(bullet), self.st_bullet, bulletText="\u2022"))
+                out.append(Spacer(1, gap * 0.55))
+            return out
+        if sid == "certifications":
+            out: list = []
+            for cert in r.certifications:
+                name = _clean(cert.name) or "Certificate"
+                left = f"<b>{xml_escape(name)}</b>"
+                if cert.issuer.strip():
+                    left += f' <font color="#595959">- {xml_escape(_clean(cert.issuer))}</font>'
+                if cert.notes.strip():
+                    left += f" {xml_escape(_clean(cert.notes))}"
+                out.append(self.date_row(left, _clean(cert.date)))
+                if cert.link.strip():
+                    out.append(Paragraph(xml_escape(_clean(cert.link)), self.st_detail))
+                out.append(Spacer(1, gap * 0.4))
+            return out
+        if sid == "achievements":
+            out: list = []
+            for a in r.achievements:
+                if a.strip():
+                    out.append(Paragraph(xml_escape(_clean(a)), self.st_bullet, bulletText="\u2022"))
+            return out
         if sid == "experience":
             out: list = []
             for exp in r.experience:
@@ -344,6 +388,29 @@ class _Story:
             header.append(HRFlowable(width="100%", thickness=0.8, color=self.soft, spaceBefore=0, spaceAfter=0))
         return header
 
+    def _custom_sections_flow(self) -> list:
+        out: list = []
+        for sec in self.r.customSections:
+            if sec.hidden or not any(i.strip() for i in sec.items):
+                continue
+            label = (_clean(sec.title) or "Additional").upper()
+            fs = self.size["body"] * 0.9
+            gap = self.size["gap"]
+            p = Paragraph(
+                f"<b>{xml_escape(label)}</b>",
+                ParagraphStyle(
+                    "chead", fontName=self.bold, fontSize=fs, leading=fs * 1.25,
+                    textColor=self.accent, spaceBefore=gap * 0.9, spaceAfter=1.5,
+                ),
+            )
+            out.append(p)
+            out.append(HRFlowable(width="100%", thickness=0.9, color=self.accent, spaceBefore=0, spaceAfter=gap * 0.4))
+            for item in sec.items:
+                if item.strip():
+                    out.append(Paragraph(xml_escape(_clean(item)), self.st_bullet, bulletText="\u2022"))
+            out.append(Spacer(1, gap * 0.4))
+        return out
+
     # ---- whole story
     def build(self) -> list:
         story = self.header_flow()
@@ -381,11 +448,13 @@ class _Story:
                     )
                 )
                 story.append(table)
+                story.extend(self._custom_sections_flow())
                 return story
             # one column empty — fall through to a normal stack
 
         for sid in self.order:
             add_section(story, sid)
+        story.extend(self._custom_sections_flow())
         return story
 
 

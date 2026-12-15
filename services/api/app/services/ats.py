@@ -9,7 +9,7 @@ number instead of hiding it.
 """
 from __future__ import annotations
 import re
-from ..models import Experience, Resume, ScoreBreakdown
+from ..models import Certification, CustomSection, Experience, Project, Resume, ScoreBreakdown
 
 _WORD = re.compile(r"[a-z0-9][a-z0-9+#./-]{1,30}", re.I)
 
@@ -263,6 +263,11 @@ def visible_bullets(exp: Experience) -> list[str]:
     return [b for i, b in enumerate(exp.bullets) if i not in hidden and b.strip()]
 
 
+def visible_project_bullets(proj: "Project") -> list[str]:
+    hidden = set(proj.hidden_bullets or [])
+    return [b for i, b in enumerate(proj.bullets) if i not in hidden and b.strip()]
+
+
 def _first_match(text_low: str, patterns: list[re.Pattern[str]]) -> int:
     best = -1
     for pat in patterns:
@@ -388,6 +393,14 @@ def resume_text(r: Resume) -> str:
         parts += [e.role, e.company, e.location, " ".join(visible_bullets(e))]
     for e in r.education:
         parts += [e.school, e.degree, e.field, e.notes]
+    for p in r.projects:
+        parts += [p.name, p.description, p.link, " ".join(visible_project_bullets(p))]
+    for c in r.certifications:
+        parts += [c.name, c.issuer, c.date, c.notes, c.link]
+    parts += list(r.achievements or [])
+    for s in r.customSections:
+        if not s.hidden:
+            parts += [s.title] + list(s.items)
     return "\n".join(p for p in parts if p)
 
 
@@ -395,6 +408,8 @@ def _all_bullets(r: Resume) -> list[str]:
     bullets: list[str] = []
     for e in r.experience:
         bullets += visible_bullets(e)
+    for p in r.projects:
+        bullets += visible_project_bullets(p)
     return bullets
 
 

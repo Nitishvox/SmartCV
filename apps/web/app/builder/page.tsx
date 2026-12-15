@@ -30,7 +30,7 @@ import { ScoresPanel } from "@/components/builder/ScoresPanel";
 import { SettingsPanel } from "@/components/builder/SettingsPanel";
 import { TailorPanel } from "@/components/builder/TailorPanel";
 import { api } from "@/lib/api";
-import { emptyResume, normalizeResume, removeBulletAt, sampleResume, toggleBulletAt } from "@/lib/resume";
+import { emptyResume, normalizeResume, removeBulletAt, removeBulletAtProject, sampleResume, toggleBulletAt, toggleBulletAtProject } from "@/lib/resume";
 import {
   DEFAULT_DESIGN,
   DEFAULT_TEMPLATE_ID,
@@ -52,9 +52,12 @@ import {
   type AgentResult,
   type BulletSuggestion,
   type CoverLetterResult,
+  type Certification,
+  type CustomSection,
   type Education,
   type Experience,
   type LatexExport,
+  type Project,
   type Resume,
 } from "@/lib/types";
 
@@ -137,6 +140,8 @@ export default function BuilderPage() {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [bulletAiSuggestions, setBulletAiSuggestions] = useState<Record<string, BulletSuggestion>>({});
   const [improvingBullet, setImprovingBullet] = useState<string | null>(null);
+  const [projectBulletAiSuggestions, setProjectBulletAiSuggestions] = useState<Record<string, BulletSuggestion>>({});
+  const [improvingProjectBullet, setImprovingProjectBullet] = useState<string | null>(null);
 
   const [groqKey, setGroqKey] = useState("");
   const [model, setModel] = useState(DEFAULT_MODEL);
@@ -325,17 +330,31 @@ export default function BuilderPage() {
         });
         break;
       case "bullet":
-        setResume((r) => ({
-          ...r,
-          experience: r.experience.map((e, ei) => {
-            if (ei !== action.exp_index) return e;
-            const bullets =
-              action.bullet_index >= 0
-                ? e.bullets.map((b, bi) => (bi === action.bullet_index ? action.text : b))
-                : [...e.bullets, action.text];
-            return { ...e, bullets };
-          }),
-        }));
+        if (action.project_index >= 0) {
+          setResume((r) => ({
+            ...r,
+            projects: r.projects.map((p, pi) => {
+              if (pi !== action.project_index) return p;
+              const bullets =
+                action.bullet_index >= 0
+                  ? p.bullets.map((b, bi) => (bi === action.bullet_index ? action.text : b))
+                  : [...p.bullets, action.text];
+              return { ...p, bullets };
+            }),
+          }));
+        } else {
+          setResume((r) => ({
+            ...r,
+            experience: r.experience.map((e, ei) => {
+              if (ei !== action.exp_index) return e;
+              const bullets =
+                action.bullet_index >= 0
+                  ? e.bullets.map((b, bi) => (bi === action.bullet_index ? action.text : b))
+                  : [...e.bullets, action.text];
+              return { ...e, bullets };
+            }),
+          }));
+        }
         break;
       case "section_order":
         setDesign((d) => ({
@@ -434,6 +453,77 @@ export default function BuilderPage() {
 
   const removeEducation = (id: string) =>
     setResume((r) => ({ ...r, education: r.education.filter((e) => e.id !== id) }));
+
+  const addProject = () =>
+    setResume((r) => ({
+      ...r,
+      projects: [
+        ...r.projects,
+        { id: uid(), name: "", link: "", description: "", bullets: [""], hidden_bullets: [] },
+      ],
+    }));
+
+  const removeProject = (id: string) =>
+    setResume((r) => ({ ...r, projects: r.projects.filter((p) => p.id !== id) }));
+
+  const patchProject = (id: string, p: Partial<Project>) =>
+    setResume((r) => ({
+      ...r,
+      projects: r.projects.map((proj) => (proj.id === id ? { ...proj, ...p } : proj)),
+    }));
+
+  const addProjectBullet = (projectId: string) =>
+    setResume((r) => ({
+      ...r,
+      projects: r.projects.map((proj) =>
+        proj.id === projectId ? { ...proj, bullets: [...proj.bullets, ""] } : proj,
+      ),
+    }));
+
+  const removeProjectBullet = (projectId: string, index: number) =>
+    setResume((r) => ({
+      ...r,
+      projects: r.projects.map((proj) => (proj.id === projectId ? removeBulletAtProject(proj, index) : proj)),
+    }));
+
+  const toggleProjectBullet = (projectId: string, index: number) =>
+    setResume((r) => ({
+      ...r,
+      projects: r.projects.map((proj) => (proj.id === projectId ? toggleBulletAtProject(proj, index) : proj)),
+    }));
+
+  const addCertification = () =>
+    setResume((r) => ({
+      ...r,
+      certifications: [
+        ...r.certifications,
+        { id: uid(), name: "", issuer: "", date: "", link: "", notes: "" },
+      ],
+    }));
+
+  const removeCertification = (id: string) =>
+    setResume((r) => ({ ...r, certifications: r.certifications.filter((c) => c.id !== id) }));
+
+  const patchCertification = (id: string, p: Partial<Certification>) =>
+    setResume((r) => ({
+      ...r,
+      certifications: r.certifications.map((c) => (c.id === id ? { ...c, ...p } : c)),
+    }));
+
+  const addCustomSection = () =>
+    setResume((r) => ({
+      ...r,
+      customSections: [...r.customSections, { id: uid(), title: "", items: [""], hidden: false }],
+    }));
+
+  const removeCustomSection = (id: string) =>
+    setResume((r) => ({ ...r, customSections: r.customSections.filter((s) => s.id !== id) }));
+
+  const patchCustomSection = (id: string, p: Partial<CustomSection>) =>
+    setResume((r) => ({
+      ...r,
+      customSections: r.customSections.map((s) => (s.id === id ? { ...s, ...p } : s)),
+    }));
 
   const sugKey = (expIndex: number, bulletIndex: number) => `${expIndex}:${bulletIndex}`;
 
@@ -767,6 +857,74 @@ export default function BuilderPage() {
     }
   }
 
+  async function improveProjectBullet(projectIndex: number, bulletIndex: number) {
+    const key = `${projectIndex}:${bulletIndex}`;
+    setImprovingProjectBullet(key);
+    setError("");
+    try {
+      const res = await api.aiCommand(
+        resume,
+        `Tighten bullet ${bulletIndex + 1} in project ${projectIndex + 1}`,
+        jd,
+        design,
+        model,
+        groqKey || undefined,
+      );
+      const action = res.actions.find(
+        (a) => a.kind === "bullet" && a.project_index === projectIndex && a.bullet_index === bulletIndex,
+      );
+      if (!action) {
+        setError(res.reply || "No improvement found for that bullet.");
+        return;
+      }
+      const original = resume.projects[projectIndex]?.bullets?.[bulletIndex] ?? "";
+      const suggestion: BulletSuggestion = {
+        exp_index: -1,
+        bullet_index: bulletIndex,
+        original,
+        suggested: action.text,
+        reason: "AI command suggestion — review before applying.",
+        keywords: [],
+        safety: action.flagged ? "flagged" : "ok",
+        safety_notes: action.notes ?? [],
+      };
+      // Store under a project-specific key namespace to avoid clashing with experience keys.
+      setProjectBulletAiSuggestions((prev) => ({ ...prev, [key]: suggestion }));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setImprovingProjectBullet(null);
+    }
+  }
+
+  function acceptProjectBulletAi(projectIndex: number, bulletIndex: number) {
+    const key = `${projectIndex}:${bulletIndex}`;
+    const s = projectBulletAiSuggestions[key];
+    if (!s) return;
+    setResume((r) => ({
+      ...r,
+      projects: r.projects.map((p, pi) =>
+        pi === projectIndex
+          ? { ...p, bullets: p.bullets.map((b, bi) => (bi === bulletIndex ? s.suggested : b)) }
+          : p,
+      ),
+    }));
+    setProjectBulletAiSuggestions((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function rejectProjectBulletAi(projectIndex: number, bulletIndex: number) {
+    const key = `${projectIndex}:${bulletIndex}`;
+    setProjectBulletAiSuggestions((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
   function acceptBulletAi(expIndex: number, bulletIndex: number) {
     const key = `${expIndex}:${bulletIndex}`;
     const s = bulletAiSuggestions[key];
@@ -959,6 +1117,18 @@ export default function BuilderPage() {
                 onToggleBullet={toggleBullet}
                 onAddEducation={addEducation}
                 onRemoveEducation={removeEducation}
+                onAddProject={addProject}
+                onRemoveProject={removeProject}
+                onPatchProject={patchProject}
+                onAddProjectBullet={addProjectBullet}
+                onRemoveProjectBullet={removeProjectBullet}
+                onToggleProjectBullet={toggleProjectBullet}
+                onAddCertification={addCertification}
+                onRemoveCertification={removeCertification}
+                onPatchCertification={patchCertification}
+                onAddCustomSection={addCustomSection}
+                onRemoveCustomSection={removeCustomSection}
+                onPatchCustomSection={patchCustomSection}
                 suggestionFor={suggestionFor}
                 onAcceptSuggestion={acceptSuggestion}
                 onRejectSuggestion={rejectSuggestion}
@@ -974,6 +1144,11 @@ export default function BuilderPage() {
                 bulletAiSuggestionFor={(ei, bi) => bulletAiSuggestions[`${ei}:${bi}`]}
                 onAcceptBulletAi={acceptBulletAi}
                 onRejectBulletAi={rejectBulletAi}
+                onImproveProjectBullet={improveProjectBullet}
+                improvingProjectBullet={improvingProjectBullet}
+                projectBulletAiSuggestionFor={(pi, bi) => projectBulletAiSuggestions[`${pi}:${bi}`]}
+                onAcceptProjectBulletAi={acceptProjectBulletAi}
+                onRejectProjectBulletAi={rejectProjectBulletAi}
               />
             )}
 
