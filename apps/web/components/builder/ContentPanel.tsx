@@ -1,6 +1,7 @@
 "use client";
 
-import { Eye, EyeOff, Plus, Trash2, X } from "lucide-react";
+import { Check, Eye, EyeOff, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { useState, useEffect } from "react";
 import { SuggestionCard } from "@/components/SuggestionCard";
 import type { BulletSuggestion, Education, Experience, Resume } from "@/lib/types";
 
@@ -24,6 +25,15 @@ function Group({
   );
 }
 
+function formatSaved(ts: number, now: number): string {
+  const s = Math.max(0, Math.round((now - ts) / 1000));
+  if (s < 5) return "just now";
+  if (s < 60) return `${s}s ago`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m ago`;
+  return "earlier";
+}
+
 export function ContentPanel({
   resume,
   onPatch,
@@ -43,6 +53,14 @@ export function ContentPanel({
   summaryDecided,
   onAcceptSummary,
   onRejectSummary,
+  hiddenSections = [],
+  onToggleSection,
+  savedAt,
+  onImproveBullet,
+  improvingBullet = null,
+  bulletAiSuggestionFor,
+  onAcceptBulletAi,
+  onRejectBulletAi,
 }: {
   resume: Resume;
   onPatch: (patch: Partial<Resume>) => void;
@@ -62,9 +80,26 @@ export function ContentPanel({
   summaryDecided: boolean;
   onAcceptSummary: () => void;
   onRejectSummary: () => void;
+  hiddenSections?: string[];
+  onToggleSection?: (id: string) => void;
+  savedAt?: number | null;
+  onImproveBullet?: (expIndex: number, bulletIndex: number) => void;
+  improvingBullet?: string | null;
+  bulletAiSuggestionFor?: (expIndex: number, bulletIndex: number) => BulletSuggestion | undefined;
+  onAcceptBulletAi?: (expIndex: number, bulletIndex: number) => void;
+  onRejectBulletAi?: (expIndex: number, bulletIndex: number) => void;
 }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 10000);
+    return () => window.clearInterval(t);
+  }, []);
   return (
     <div className="space-y-7">
+      <p className="flex items-center gap-1.5 text-[11px] text-ink-soft">
+        <Check size={12} className="text-accent" />
+        Saved locally · {savedAt ? formatSaved(savedAt, now) : "just now"}
+      </p>
       <Group title="Identity">
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
@@ -163,7 +198,23 @@ export function ContentPanel({
         )}
       </Group>
 
-      <Group title="Skills">
+      <Group
+        title="Skills"
+        action={
+          onToggleSection ? (
+            <button
+              type="button"
+              onClick={() => onToggleSection("skills")}
+              aria-pressed={hiddenSections.includes("skills")}
+              aria-label={hiddenSections.includes("skills") ? "Show Skills section" : "Hide Skills section"}
+              title={hiddenSections.includes("skills") ? "Show section" : "Hide section"}
+              className={`rounded p-1 ${hiddenSections.includes("skills") ? "text-ink-soft hover:text-ink" : "text-accent hover:bg-accent-soft"}`}
+            >
+              {hiddenSections.includes("skills") ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
+          ) : undefined
+        }
+      >
         <label className="field-label" htmlFor="skills">
           Comma separated
         </label>
@@ -189,9 +240,23 @@ export function ContentPanel({
       <Group
         title="Experience"
         action={
-          <button type="button" onClick={onAddExperience} className="btn-quiet flex items-center gap-1 text-[12px]">
-            <Plus size={13} /> Add role
-          </button>
+          <div className="flex items-center gap-1">
+            {onToggleSection && (
+              <button
+                type="button"
+                onClick={() => onToggleSection("experience")}
+                aria-pressed={hiddenSections.includes("experience")}
+                aria-label={hiddenSections.includes("experience") ? "Show Experience section" : "Hide Experience section"}
+                title={hiddenSections.includes("experience") ? "Show section" : "Hide section"}
+                className={`rounded p-1 ${hiddenSections.includes("experience") ? "text-ink-soft hover:text-ink" : "text-accent hover:bg-accent-soft"}`}
+              >
+                {hiddenSections.includes("experience") ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            )}
+            <button type="button" onClick={onAddExperience} className="btn-quiet flex items-center gap-1 text-[12px]">
+              <Plus size={13} /> Add role
+            </button>
+          </div>
         }
       >
         {resume.experience.length === 0 && (
@@ -273,6 +338,22 @@ export function ContentPanel({
                             })
                           }
                         />
+                        {onImproveBullet && !isHidden && (
+                          <button
+                            type="button"
+                            onClick={() => onImproveBullet(ei, bi)}
+                            disabled={improvingBullet === `${ei}:${bi}`}
+                            aria-label="Improve this bullet with AI"
+                            title="Improve this bullet"
+                            className="mt-1 rounded p-1 text-ink-soft hover:text-accent disabled:opacity-50"
+                          >
+                            {improvingBullet === `${ei}:${bi}` ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <Sparkles size={14} />
+                            )}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onRemoveBullet(exp.id, bi)}
@@ -293,6 +374,15 @@ export function ContentPanel({
                             s={suggestion}
                             onAccept={() => onAcceptSuggestion(suggestion)}
                             onReject={() => onRejectSuggestion(ei, bi)}
+                          />
+                        </div>
+                      )}
+                      {!isHidden && bulletAiSuggestionFor?.(ei, bi) && (
+                        <div className="ml-7 mt-2">
+                          <SuggestionCard
+                            s={bulletAiSuggestionFor(ei, bi)!}
+                            onAccept={() => onAcceptBulletAi?.(ei, bi)}
+                            onReject={() => onRejectBulletAi?.(ei, bi)}
                           />
                         </div>
                       )}
@@ -325,9 +415,23 @@ export function ContentPanel({
       <Group
         title="Education"
         action={
-          <button type="button" onClick={onAddEducation} className="btn-quiet flex items-center gap-1 text-[12px]">
-            <Plus size={13} /> Add
-          </button>
+          <div className="flex items-center gap-1">
+            {onToggleSection && (
+              <button
+                type="button"
+                onClick={() => onToggleSection("education")}
+                aria-pressed={hiddenSections.includes("education")}
+                aria-label={hiddenSections.includes("education") ? "Show Education section" : "Hide Education section"}
+                title={hiddenSections.includes("education") ? "Show section" : "Hide section"}
+                className={`rounded p-1 ${hiddenSections.includes("education") ? "text-ink-soft hover:text-ink" : "text-accent hover:bg-accent-soft"}`}
+              >
+                {hiddenSections.includes("education") ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            )}
+            <button type="button" onClick={onAddEducation} className="btn-quiet flex items-center gap-1 text-[12px]">
+              <Plus size={13} /> Add
+            </button>
+          </div>
         }
       >
         {resume.education.length === 0 && (
@@ -348,14 +452,14 @@ export function ContentPanel({
               />
               <input
                 aria-label="Degree"
-                className="field-input"
-                placeholder="Degree (B.S.)"
+                className="field-input col-span-2"
+                placeholder="Degree (Bachelor of Computer Applications)"
                 value={edu.degree}
                 onChange={(e) => onPatchEducation(edu.id, { degree: e.target.value })}
               />
               <input
                 aria-label="Field of study"
-                className="field-input"
+                className="field-input col-span-2"
                 placeholder="Field"
                 value={edu.field}
                 onChange={(e) => onPatchEducation(edu.id, { field: e.target.value })}

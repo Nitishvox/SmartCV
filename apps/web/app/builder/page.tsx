@@ -134,6 +134,9 @@ export default function BuilderPage() {
   const [latex, setLatex] = useState<LatexExport | null>(null);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [exportNote, setExportNote] = useState("");
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [bulletAiSuggestions, setBulletAiSuggestions] = useState<Record<string, BulletSuggestion>>({});
+  const [improvingBullet, setImprovingBullet] = useState<string | null>(null);
 
   const [groqKey, setGroqKey] = useState("");
   const [model, setModel] = useState(DEFAULT_MODEL);
@@ -179,6 +182,7 @@ export default function BuilderPage() {
   useEffect(() => {
     try {
       localStorage.setItem("smartcv-resume", JSON.stringify(resume));
+      setSavedAt(Date.now());
     } catch {
       /* storage full or blocked */
     }
@@ -724,6 +728,73 @@ export default function BuilderPage() {
     setDecided((d) => ({ ...d, [sugKey(expIndex, bulletIndex)]: "rejected" }));
   }
 
+  async function improveBullet(expIndex: number, bulletIndex: number) {
+    const key = `${expIndex}:${bulletIndex}`;
+    setImprovingBullet(key);
+    setError("");
+    try {
+      const res = await api.aiCommand(
+        resume,
+        `Tighten bullet ${bulletIndex + 1} in role ${expIndex + 1}`,
+        jd,
+        design,
+        model,
+        groqKey || undefined,
+      );
+      const action = res.actions.find(
+        (a) => a.kind === "bullet" && a.exp_index === expIndex && a.bullet_index === bulletIndex,
+      );
+      if (!action) {
+        setError(res.reply || "No improvement found for that bullet.");
+        return;
+      }
+      const original = resume.experience[expIndex]?.bullets?.[bulletIndex] ?? "";
+      const suggestion: BulletSuggestion = {
+        exp_index: expIndex,
+        bullet_index: bulletIndex,
+        original,
+        suggested: action.text,
+        reason: "AI command suggestion — review before applying.",
+        keywords: [],
+        safety: action.flagged ? "flagged" : "ok",
+        safety_notes: action.notes ?? [],
+      };
+      setBulletAiSuggestions((prev) => ({ ...prev, [key]: suggestion }));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setImprovingBullet(null);
+    }
+  }
+
+  function acceptBulletAi(expIndex: number, bulletIndex: number) {
+    const key = `${expIndex}:${bulletIndex}`;
+    const s = bulletAiSuggestions[key];
+    if (!s) return;
+    setResume((r) => ({
+      ...r,
+      experience: r.experience.map((e, ei) =>
+        ei === expIndex
+          ? { ...e, bullets: e.bullets.map((b, bi) => (bi === bulletIndex ? s.suggested : b)) }
+          : e,
+      ),
+    }));
+    setBulletAiSuggestions((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function rejectBulletAi(expIndex: number, bulletIndex: number) {
+    const key = `${expIndex}:${bulletIndex}`;
+    setBulletAiSuggestions((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
   function acceptSummary() {
     if (!result?.summary_suggestion) return;
     patch({ summary: result.summary_suggestion });
@@ -895,6 +966,14 @@ export default function BuilderPage() {
                 summaryDecided={Boolean(decided.summary)}
                 onAcceptSummary={acceptSummary}
                 onRejectSummary={rejectSummary}
+                hiddenSections={design.hiddenSections}
+                onToggleSection={(id) => toggleSection(id as any)}
+                savedAt={savedAt}
+                onImproveBullet={improveBullet}
+                improvingBullet={improvingBullet}
+                bulletAiSuggestionFor={(ei, bi) => bulletAiSuggestions[`${ei}:${bi}`]}
+                onAcceptBulletAi={acceptBulletAi}
+                onRejectBulletAi={rejectBulletAi}
               />
             )}
 
