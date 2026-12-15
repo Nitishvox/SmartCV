@@ -1,0 +1,640 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Download, Eye, Gauge, Mail, PenLine, Settings2, Upload, Wand2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { ResumeCanvas } from "@/components/ResumeCanvas";
+import { ContentPanel } from "@/components/builder/ContentPanel";
+import { CoverLetterPanel } from "@/components/builder/CoverLetterPanel";
+import { ImportPanel } from "@/components/builder/ImportPanel";
+import { ScoresPanel } from "@/components/builder/ScoresPanel";
+import { SettingsPanel } from "@/components/builder/SettingsPanel";
+import { TailorPanel } from "@/components/builder/TailorPanel";
+import { api } from "@/lib/api";
+import { emptyResume, normalizeResume, removeBulletAt, sampleResume, toggleBulletAt } from "@/lib/resume";
+import {
+  DEFAULT_MODEL,
+  SAMPLE_JD,
+  TEMPLATES,
+  uid,
+  type AgentResult,
+  type BulletSuggestion,
+  type CoverLetterResult,
+  type Education,
+  type Experience,
+  type Resume,
+  type TemplateId,
+} from "@/lib/types";
+
+type Tab = "content" | "tailor" | "scores" | "cover" | "import" | "settings";
+type Busy = "tailor" | "score" | "fetch" | "pdf" | "import" | "cover" | null;
+
+const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
+  { id: "content", label: "Content", icon: PenLine },
+  { id: "tailor", label: "Tailor", icon: Wand2 },
+  { id: "scores", label: "Scores", icon: Gauge },
+  { id: "cover", label: "Cover", icon: Mail },
+  { id: "import", label: "Import", icon: Upload },
+  { id: "settings", label: "Settings", icon: Settings2 },
+];
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export default function BuilderPage() {
+  const [resume, setResume] = useState<Resume>(sampleResume);
+  const [jd, setJd] = useState("");
+  const [jdUrl, setJdUrl] = useState("");
+  const [template, setTemplate] = useState<TemplateId>("single");
+  const [tab, setTab] = useState<Tab>("content");
+  const [showPreviewMobile, setShowPreviewMobile] = useState(false);
+
+  const [result, setResult] = useState<AgentResult | null>(null);
+  const [decided, setDecided] = useState<Record<string, "accepted" | "rejected">>({});
+  const [cover, setCover] = useState<CoverLetterResult | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [error, setError] = useState("");
+  const [xray, setXray] = useState<{ text: string; pages: number } | null>(null);
+  const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+
+  const [groqKey, setGroqKey] = useState("");
+  const [model, setModel] = useState(DEFAULT_MODEL);
+  const [importText, setImportText] = useState("");
+  const [importNote, setImportNote] = useState("");
+
+  // Hydrate from the browser, then keep everything local.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const start = params.get("tab");
+    if (start && TABS.some((t) => t.id === start)) setTab(start as Tab);
+    try {
+      const savedResume = localStorage.getItem("smartcv-resume");
+      if (savedResume) setResume(normalizeResume(JSON.parse(savedResume) as Partial<Resume>));
+      setJd(localStorage.getItem("smartcv-jd") ?? "");
+      setGroqKey(localStorage.getItem("smartcv-groq") ?? "");
+      const savedModel = localStorage.getItem("smartcv-model");
+      if (savedModel) setModel(savedModel);
+      const savedTemplate = localStorage.getItem("smartcv-template") as TemplateId | null;
+      if (savedTemplate && TEMPLATES.some((t) => t.id === savedTemplate)) setTemplate(savedTemplate);
+      const savedCover = localStorage.getItem("smartcv-cover");
+      if (savedCover) setCover(JSON.parse(savedCover) as CoverLetterResult);
+    } catch {
+      /* start fresh */
+    }
+    api.health().then(setApiOnline);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("smartcv-resume", JSON.stringify(resume));
+    } catch {
+      /* storage full or blocked */
+    }
+  }, [resume]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("smartcv-jd", jd);
+    } catch {
+      /* ignore */
+    }
+  }, [jd]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("smartcv-groq", groqKey);
+    } catch {
+      /* ignore */
+    }
+  }, [groqKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("smartcv-model", model);
+    } catch {
+      /* ignore */
+    }
+  }, [model]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("smartcv-template", template);
+    } catch {
+      /* ignore */
+    }
+  }, [template]);
+
+  useEffect(() => {
+    try {
+      if (cover) localStorage.setItem("smartcv-cover", JSON.stringify(cover));
+      else localStorage.removeItem("smartcv-cover");
+    } catch {
+      /* ignore */
+    }
+  }, [cover]);
+
+  const patch = (p: Partial<Resume>) => setResume((r) => ({ ...r, ...p }));
+
+  const patchExperience = (id: string, p: Partial<Experience>) =>
+    setResume((r) => ({
+      ...r,
+      experience: r.experience.map((e) => (e.id === id ? { ...e, ...p } : e)),
+    }));
+
+  const patchEducation = (id: string, p: Partial<Education>) =>
+    setResume((r) => ({
+      ...r,
+      education: r.education.map((e) => (e.id === id ? { ...e, ...p } : e)),
+    }));
+
+  const addExperience = () =>
+    setResume((r) => ({
+      ...r,
+      experience: [
+        ...r.experience,
+        {
+          id: uid(),
+          role: "",
+          company: "",
+          location: "",
+          start: "",
+          end: "",
+          bullets: [""],
+          hidden_bullets: [],
+        },
+      ],
+    }));
+
+  const removeExperience = (id: string) =>
+    setResume((r) => ({ ...r, experience: r.experience.filter((e) => e.id !== id) }));
+
+  const addBullet = (expId: string) =>
+    setResume((r) => ({
+      ...r,
+      experience: r.experience.map((e) =>
+        e.id === expId ? { ...e, bullets: [...e.bullets, ""] } : e,
+      ),
+    }));
+
+  const removeBullet = (expId: string, index: number) =>
+    setResume((r) => ({
+      ...r,
+      experience: r.experience.map((e) => (e.id === expId ? removeBulletAt(e, index) : e)),
+    }));
+
+  const toggleBullet = (expId: string, index: number) =>
+    setResume((r) => ({
+      ...r,
+      experience: r.experience.map((e) => (e.id === expId ? toggleBulletAt(e, index) : e)),
+    }));
+
+  const addEducation = () =>
+    setResume((r) => ({
+      ...r,
+      education: [
+        ...r.education,
+        { id: uid(), school: "", degree: "", field: "", start: "", end: "", notes: "" },
+      ],
+    }));
+
+  const removeEducation = (id: string) =>
+    setResume((r) => ({ ...r, education: r.education.filter((e) => e.id !== id) }));
+
+  const sugKey = (expIndex: number, bulletIndex: number) => `${expIndex}:${bulletIndex}`;
+
+  const suggestionFor = (expIndex: number, bulletIndex: number) =>
+    result?.suggestions.find(
+      (s) =>
+        s.exp_index === expIndex &&
+        s.bullet_index === bulletIndex &&
+        !decided[sugKey(expIndex, bulletIndex)],
+    );
+
+  const pendingCount = useMemo(
+    () =>
+      (result?.suggestions ?? []).filter(
+        (s) => !decided[sugKey(s.exp_index, s.bullet_index)],
+      ).length,
+    [result, decided],
+  );
+
+  const runScore = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setBusy("score");
+      setError("");
+      try {
+        const scored = await api.score(resume, jd.trim() || undefined);
+        setResult((prev) =>
+          prev
+            ? {
+                ...prev,
+                format_score: scored.format_score,
+                format_breakdown: scored.format_breakdown,
+                match_score: scored.match_score,
+                match_breakdown: scored.match_breakdown,
+                matched_keywords: scored.matched_keywords,
+                missing_keywords: scored.missing_keywords,
+                jd_title: scored.jd_title,
+                jd_skills: scored.jd_skills,
+              }
+            : scored,
+        );
+      } catch (e) {
+        setError(errorMessage(e));
+      } finally {
+        if (!quiet) setBusy(null);
+      }
+    },
+    [resume, jd],
+  );
+
+  // Format Score should appear as soon as the Scores tab opens, and refresh
+  // quietly after edits. Job Match only exists when a JD is present.
+  useEffect(() => {
+    if (tab !== "scores" || apiOnline === false) return;
+    const timer = window.setTimeout(() => {
+      void runScore(true);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [tab, runScore, apiOnline]);
+
+  async function runTailor() {
+    if (!jd.trim()) {
+      setError("Paste a job description first — tailoring needs a target job.");
+      setTab("tailor");
+      return;
+    }
+    setBusy("tailor");
+    setError("");
+    try {
+      const res = await api.tailor(resume, jd, model, groqKey || undefined);
+      setResult(res);
+      setDecided({});
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function fetchUrl() {
+    if (!jdUrl.trim()) return;
+    setBusy("fetch");
+    setError("");
+    try {
+      const res = await api.fetchJd(jdUrl);
+      setJd(res.text);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runImport(text: string) {
+    if (text.trim().length < 40) {
+      setError("Paste your full resume text first (at least a few lines).");
+      return;
+    }
+    setBusy("import");
+    setError("");
+    setImportNote("");
+    try {
+      const parsed = await api.importText(text, model, groqKey || undefined);
+      const filled = normalizeResume(parsed);
+      if (filled.experience.length === 0) {
+        filled.experience = [
+          {
+            id: uid(),
+            role: "",
+            company: "",
+            location: "",
+            start: "",
+            end: "",
+            bullets: [""],
+            hidden_bullets: [],
+          },
+        ];
+      }
+      setResume(filled);
+      setDecided({});
+      setResult(null);
+      setImportNote("Imported — check every field in Content, then tailor it to a job.");
+      setTab("content");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function importPdfFile(file: File) {
+    setBusy("import");
+    setError("");
+    try {
+      const parsed = await api.parsePdf(file);
+      setImportText(parsed.text);
+      await runImport(parsed.text);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function uploadPdf(file: File) {
+    setBusy("pdf");
+    setError("");
+    try {
+      setXray(await api.parsePdf(file));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function generateCover() {
+    if (!jd.trim()) {
+      setError("Paste a job description first — the letter needs a target job.");
+      setTab("tailor");
+      return;
+    }
+    setBusy("cover");
+    setError("");
+    try {
+      setCover(await api.coverLetter(resume, jd, model, groqKey || undefined));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function updateCoverText(text: string) {
+    setCover((prev) => (prev ? { ...prev, text } : prev));
+  }
+
+  function downloadCover() {
+    if (!cover?.text) return;
+    const blob = new Blob([cover.text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "cover-letter.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function acceptSuggestion(s: BulletSuggestion) {
+    setResume((r) => ({
+      ...r,
+      experience: r.experience.map((e, ei) =>
+        ei === s.exp_index
+          ? {
+              ...e,
+              bullets: e.bullets.map((b, bi) => (bi === s.bullet_index ? s.suggested : b)),
+            }
+          : e,
+      ),
+    }));
+    setDecided((d) => ({ ...d, [sugKey(s.exp_index, s.bullet_index)]: "accepted" }));
+  }
+
+  function rejectSuggestion(expIndex: number, bulletIndex: number) {
+    setDecided((d) => ({ ...d, [sugKey(expIndex, bulletIndex)]: "rejected" }));
+  }
+
+  function acceptSummary() {
+    if (!result?.summary_suggestion) return;
+    patch({ summary: result.summary_suggestion });
+    setDecided((d) => ({ ...d, summary: "accepted" }));
+  }
+
+  function rejectSummary() {
+    setDecided((d) => ({ ...d, summary: "rejected" }));
+  }
+
+  function resetSample() {
+    setResume(sampleResume());
+    setDecided({});
+    setResult(null);
+    setCover(null);
+    setImportNote("");
+  }
+
+  function clearAll() {
+    setResume(emptyResume());
+    setDecided({});
+    setResult(null);
+    setCover(null);
+    setImportNote("");
+  }
+
+  return (
+    <div className="flex h-dvh flex-col bg-paper">
+      <header className="sticky top-0 z-20 flex shrink-0 items-center gap-3 border-b border-line bg-paper/95 px-4 py-2.5 backdrop-blur">
+        <Link
+          href="/"
+          className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-soft hover:text-ink"
+        >
+          <ArrowLeft size={15} />
+          <span className="font-serif text-[16px] font-semibold tracking-tight text-ink">SmartCV</span>
+        </Link>
+        <span className="hidden text-line sm:inline">|</span>
+        <div className="hidden gap-1 md:flex" role="group" aria-label="Template">
+          {TEMPLATES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTemplate(t.id)}
+              aria-pressed={template === t.id}
+              className={`rounded-md px-2.5 py-1 text-[12px] font-semibold ${
+                template === t.id ? "bg-ink text-white" : "text-ink-soft hover:bg-paper-2"
+              }`}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1" />
+        <span className="hidden items-center gap-1.5 text-[11.5px] text-ink-soft lg:flex">
+          <span className={`h-2 w-2 rounded-full ${apiOnline ? "bg-accent" : "bg-warn"}`} />
+          {apiOnline === null
+            ? "Checking API…"
+            : apiOnline
+              ? "API connected"
+              : "API offline — editing and PDF still work"}
+        </span>
+        <button
+          type="button"
+          onClick={() => setShowPreviewMobile((v) => !v)}
+          className="btn btn-ghost px-2.5 py-1.5 text-[12.5px] md:hidden"
+        >
+          <Eye size={14} /> {showPreviewMobile ? "Edit" : "Preview"}
+        </button>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="btn btn-primary px-4 py-2 text-[13px]"
+        >
+          <Download size={15} /> Download PDF
+        </button>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <aside
+          className={`${showPreviewMobile ? "hidden" : "flex"} min-h-0 w-full shrink-0 flex-col border-r border-line bg-white md:flex md:w-[440px] lg:w-[480px]`}
+        >
+          <div
+            role="tablist"
+            aria-label="Builder sections"
+            className="flex shrink-0 flex-wrap gap-1 border-b border-line px-3 py-2"
+          >
+            {TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className="tab"
+              >
+                <Icon size={14} /> {label}
+                {id === "tailor" && pendingCount > 0 && (
+                  <span className="ml-0.5 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    {pendingCount}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {error && (
+            <p
+              role="alert"
+              className="mx-3 mt-2 shrink-0 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-[12px] leading-snug text-warn"
+            >
+              {error}
+            </p>
+          )}
+
+          {apiOnline === false && (
+            <p className="mx-3 mt-2 shrink-0 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-[11.5px] leading-snug text-warn">
+              Python API offline at localhost:8000. Start it with{" "}
+              <code className="font-mono">uvicorn app.main:app --port 8000</code> in{" "}
+              <code className="font-mono">services/api</code>. Editing and PDF export still work.
+            </p>
+          )}
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            {tab === "content" && (
+              <ContentPanel
+                resume={resume}
+                onPatch={patch}
+                onPatchExperience={patchExperience}
+                onPatchEducation={patchEducation}
+                onAddExperience={addExperience}
+                onRemoveExperience={removeExperience}
+                onAddBullet={addBullet}
+                onRemoveBullet={removeBullet}
+                onToggleBullet={toggleBullet}
+                onAddEducation={addEducation}
+                onRemoveEducation={removeEducation}
+                suggestionFor={suggestionFor}
+                onAcceptSuggestion={acceptSuggestion}
+                onRejectSuggestion={rejectSuggestion}
+                summarySuggestion={result?.summary_suggestion ?? null}
+                summaryDecided={Boolean(decided.summary)}
+                onAcceptSummary={acceptSummary}
+                onRejectSummary={rejectSummary}
+              />
+            )}
+
+            {tab === "tailor" && (
+              <TailorPanel
+                jd={jd}
+                onJdChange={setJd}
+                jdUrl={jdUrl}
+                onJdUrlChange={setJdUrl}
+                onFetchUrl={fetchUrl}
+                onLoadSample={() => setJd(SAMPLE_JD)}
+                onTailor={runTailor}
+                busy={busy === "tailor" || busy === "fetch" ? busy : null}
+                result={result}
+                pendingCount={pendingCount}
+                onReview={() => setTab("content")}
+                hasKey={Boolean(groqKey)}
+              />
+            )}
+
+            {tab === "scores" && (
+              <ScoresPanel
+                format={result?.format_score ?? 0}
+                formatBreakdown={result?.format_breakdown ?? []}
+                match={result?.match_score ?? null}
+                matchBreakdown={result?.match_breakdown ?? []}
+                hasJd={Boolean(jd.trim())}
+                busy={busy === "score"}
+                onRecalculate={() => void runScore()}
+                xray={xray}
+                onUploadPdf={uploadPdf}
+                parsingPdf={busy === "pdf"}
+              />
+            )}
+
+            {tab === "cover" && (
+              <CoverLetterPanel
+                hasJd={Boolean(jd.trim())}
+                busy={busy === "cover"}
+                result={cover}
+                onGenerate={generateCover}
+                onTextChange={updateCoverText}
+                onDownload={downloadCover}
+              />
+            )}
+
+            {tab === "import" && (
+              <ImportPanel
+                busy={busy === "import"}
+                text={importText}
+                onTextChange={setImportText}
+                onImport={() => void runImport(importText)}
+                onPdf={importPdfFile}
+                note={importNote}
+              />
+            )}
+
+            {tab === "settings" && (
+              <SettingsPanel
+                groqKey={groqKey}
+                onGroqKeyChange={setGroqKey}
+                model={model}
+                onModelChange={setModel}
+                template={template}
+                onTemplateChange={setTemplate}
+                onResetSample={resetSample}
+                onClearAll={clearAll}
+              />
+            )}
+          </div>
+        </aside>
+
+        <main
+          className={`${showPreviewMobile ? "flex" : "hidden"} desk min-w-0 flex-1 overflow-y-auto md:flex`}
+        >
+          <div className="mx-auto w-full max-w-[860px] px-4 py-8">
+            <div id="resume-print" className="paper-sheet mx-auto w-full max-w-[794px]">
+              <ResumeCanvas resume={resume} template={template} />
+            </div>
+            <p className="mt-4 text-center text-[11.5px] text-ink-soft">
+              Live preview = print output. Free export, no watermark.
+            </p>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

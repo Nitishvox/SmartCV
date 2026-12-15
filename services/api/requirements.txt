@@ -1,0 +1,11 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+langgraph>=0.2.60,<0.4
+langchain-core>=0.3.28,<0.5
+langchain-groq>=0.2.29,<0.4
+groq>=0.13.1,<0.30
+httpx>=0.28.0,<0.30
+pypdf>=5.1.0,<7
+python-multipart>=0.0.12,<0.1
+pytest>=8.3.4

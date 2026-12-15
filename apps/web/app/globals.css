@@ -1,0 +1,240 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+
+  --color-ink: #1b1a16;
+  --color-ink-soft: #5c594f;
+  --color-paper: #fbfaf6;
+  --color-paper-2: #f3f0e8;
+  --color-line: #e3ded2;
+  --color-accent: #0d5c4a;
+  --color-accent-strong: #0a4739;
+  --color-accent-soft: #e7f0ec;
+  --color-accent-line: #bcd8cd;
+  --color-warn: #8a5a12;
+  --color-warn-soft: #fbf3e2;
+  --color-warn-line: #e5cf9f;
+  --color-danger: #a92f27;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #cfe3db;
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Paper-on-desk: the resume sheet is a white page on a calm surface */
+.paper-sheet {
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(27 26 22 / 0.05), 0 24px 48px -28px rgb(27 26 22 / 0.35);
+}
+
+.desk {
+  background-color: #ece8de;
+  background-image: radial-gradient(circle at 1px 1px, #d5cfc0 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+/* Form primitives */
+@layer components {
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.field-input {
+  width: 100%;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 7px 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-ink);
+}
+
+.field-input::placeholder {
+  color: #a09b8e;
+}
+
+.field-input:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgb(13 92 74 / 0.12);
+  outline: none;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-accent-strong);
+}
+
+.btn-dark {
+  background: var(--color-ink);
+  color: #fff;
+}
+
+.btn-dark:hover:not(:disabled) {
+  background: #33312a;
+}
+
+.btn-ghost {
+  border: 1px solid var(--color-line);
+  background: #fff;
+  color: var(--color-ink);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--color-paper-2);
+}
+
+.btn-quiet {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.btn-quiet:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card {
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+  white-space: nowrap;
+}
+
+.tab:hover {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+
+.tab[aria-selected="true"] {
+  background: var(--color-ink);
+  color: #fff;
+}
+}
+
+.avoid-break {
+  break-inside: avoid;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* Content stays visible even if animations are paused or JS fails. */
+.reveal {
+  opacity: 1;
+}
+
+.reveal.is-visible {
+  animation: rise 0.65s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal.is-visible {
+    animation: none;
+  }
+}
+
+/* Print: only the resume sheet, at true A4 size */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #resume-print,
+  #resume-print * {
+    visibility: visible;
+  }
+
+  #resume-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0;
+    padding: 0;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  #resume-print .resume-doc {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

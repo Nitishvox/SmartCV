@@ -1,2 +1,177 @@
 # SmartCV
- Open-source, zero-hallucination AI resume builder &amp; tailoring workspace. Features a deterministic ATS parser X-ray, split Format vs. Job Match scoring, diff-based bullet editing, and watermark-free PDF export.
+
+Open-source, zero-hallucination AI resume builder and tailoring workspace.
+
+Paste a job description → a scoped LangGraph pipeline rewrites your own bullets against it →
+every edit arrives as an inline **Before / After** diff you accept or reject →
+a deterministic **safety net** flags anything the AI invented →
+export a clean, watermark-free PDF.
+
+No account. No fake score. No paywall at the last step.
+
+## Why it is different
+
+Most resume tools show one “ATS score” even when they have no job description. SmartCV splits the
+question in two and shows the math:
+
+| | Format Score | Job Match Score |
+|---|---|---|
+| **Needs a job description?** | No | Yes |
+| **What it measures** | Does this PDF survive machine extraction — reading order, contact details, section headings, parseable dates, content depth | Keyword overlap, skills coverage, title match, section completeness, date consistency against this posting |
+| **Where it comes from** | `services/api/app/services/ats.py` — plain Python | `services/api/app/services/ats.py` — plain Python |
+| **When it is shown** | As soon as a resume exists | Only after a JD is pasted |
+
+If there is no job description, there is no Job Match Score. That is on purpose.
+
+Other deliberate choices:
+
+- **Real Parser X-Ray** — upload a PDF and read the exact text an ATS extracts.
+- **No invented claims** — `safety.py` flags new numbers, tools, titles and names in every suggestion.
+- **Master resume with toggleable bullets** — hide a bullet for one application, keep it for the next.
+- **Three templates** — Single Column (ATS-safe default), Double Column, Timeline. The same React
+  component renders the live preview and the print target, so what you see is what you export.
+- **Grounded cover letter** — built from your resume and the posting; it may reuse your facts and
+  matched skills, not invent stories.
+- **Bring your own key** — a free Groq key enables full rewrites; the built-in local engine works
+  with no key at all. Keys are sent per request and never stored server-side.
+
+## Architecture
+
+```
+┌───────────────────────────┐        ┌────────────────────────────┐
+│  Next.js (App Router)     │        │  FastAPI                   │
+│  - landing page           │◄──────►│  routers/ · services/      │
+│  - split-screen builder   │  HTTP  │  models.py                 │
+│  - local-first state      │        │                            │
+└──────────────┬────────────┘        └───────────────┬────────────┘
+               │                                     │
+               │                        ┌────────────┴─────────────┐
+               │                        │ LangGraph pipeline       │
+               │                        │ extract_jd → gap_analysis│
+               │                        │ → rewrite_bullets →      │
+               │                        │ safety_verify → score    │
+               │                        └────────────┬─────────────┘
+               │                                     │
+               ▼                                     ▼
+      Browser localStorage                 Groq (optional) / local engine
+```
+
+The pipeline is deliberately scoped: five honest steps, not a free-roaming agent. The two most
+trusted features — scoring and the safety net — are plain deterministic code, not another LLM guess.
+
+## Stack
+
+| Layer | Tech |
+|---|---|
+| Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, lucide icons |
+| Backend | FastAPI (Python 3.11+), LangGraph, LangChain `ChatGroq` |
+| LLM | Groq (optional, user-supplied key per request) |
+| PDF | Browser print of the exact React preview component (WYSIWYG) |
+| Storage | Browser `localStorage` — no account, no server-side resume storage |
+
+## Run it locally
+
+Two terminals:
+
+```bash
+# Terminal 1 — Python API (:8000)
+cd services/api
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+```bash
+# Terminal 2 — Next.js app (:3000)
+cd apps/web
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 → **Open the builder**.
+
+Optional: set `GROQ_API_KEY` in `services/api/.env`, or paste a key in the builder's **Settings**
+tab (stored only in your browser, sent per request).
+
+### Environment variables
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | `apps/web/.env.local` | Python API base URL (default `http://localhost:8000`) |
+| `GROQ_API_KEY` | `services/api/.env` | Optional server-side key; users can also send their own |
+| `CORS_ORIGINS` | `services/api/.env` | Comma-separated allowed frontend origins |
+
+## Tests and checks
+
+```bash
+# Backend — plain-code scoring, safety net, cover letter grounding
+cd services/api && pytest -q
+
+# Frontend — typecheck and production build
+cd apps/web && npm run typecheck && npm run build
+```
+
+## Project layout
+
+```
+/
+├─ apps/
+│  └─ web/                     # Next.js app
+│     ├─ app/                  # landing page + builder
+│     ├─ components/           # resume canvas, scores, builder panels
+│     └─ lib/                  # types, API client, resume helpers
+├─ services/
+│  └─ api/                     # FastAPI app
+│     ├─ app/routers/          # HTTP endpoints
+│     ├─ app/services/         # ats, safety, agent, cover letter
+│     └─ tests/                # pytest
+├─ .github/workflows/ci.yml
+├─ CONTRIBUTING.md
+├─ LICENSE                     # MIT
+└─ README.md
+```
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Health check |
+| `POST` | `/api/import-text` | Structure pasted resume text |
+| `POST` | `/api/tailor` | Run the tailoring pipeline |
+| `POST` | `/api/score` | Format Score + optional Job Match Score |
+| `POST` | `/api/cover-letter` | Grounded cover letter draft |
+| `POST` | `/api/parse-pdf` | Parser X-Ray: raw extracted PDF text |
+| `POST` | `/api/fetch-jd` | Best-effort fetch + strip of a posting URL |
+
+## Deployment
+
+- **Frontend** — deploy `apps/web` to Vercel. Set `NEXT_PUBLIC_API_URL` to the public API URL.
+- **Backend** — deploy `services/api` to any Python host (Vercel Python Functions, Fly.io, Render,
+  a VPS). Set `GROQ_API_KEY` (optional) and `CORS_ORIGINS` to your frontend origin.
+- **Database** — not required. Resumes live in the browser. If you add accounts later, keep the
+  schema boundary in `services/api/app/models.py`.
+
+## Honesty rules for AI changes
+
+These are product rules, not suggestions:
+
+1. Never add a number, metric, employer, product, tool or title that is not in the original text.
+2. Never claim a job-description skill the candidate did not already list.
+3. Keep the same facts and tense. No first person.
+4. Show every edit as a reviewable diff. Never blind-apply.
+5. If no safe improvement exists, return the original text unchanged.
+
+The prompts are in `services/api/app/services/agent.py` and `cover_letter.py` — open source on
+purpose, so you can read exactly what the model is told.
+
+## Credits
+
+The feature direction is informed by the excellent open-source
+[Resume Matcher](https://github.com/srbhr/Resume-Matcher) project (master resume, ATS check,
+templates). SmartCV is an independent implementation with a smaller scope: a browser-first builder,
+two clearly scoped scores, and a reviewable tailoring loop.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

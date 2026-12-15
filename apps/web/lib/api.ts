@@ -1,0 +1,55 @@
+import type { AgentResult, CoverLetterResult, Resume } from "./types";
+
+const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(detail?.detail ?? `Request failed (${res.status})`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  tailor: (resume: Resume, jd: string, model: string, key?: string) =>
+    post<AgentResult>("/api/tailor", {
+      resume,
+      job_description: jd,
+      model,
+      groq_api_key: key || null,
+    }),
+
+  score: (resume: Resume, jd?: string) =>
+    post<AgentResult>("/api/score", { resume, job_description: jd || null }),
+
+  coverLetter: (resume: Resume, jd: string, model: string, key?: string) =>
+    post<CoverLetterResult>("/api/cover-letter", {
+      resume,
+      job_description: jd,
+      model,
+      groq_api_key: key || null,
+    }),
+
+  fetchJd: (url: string) => post<{ text: string }>("/api/fetch-jd", { url }),
+
+  importText: (text: string, model: string, key?: string) =>
+    post<Resume>("/api/import-text", { text, model, groq_api_key: key || null }),
+
+  parsePdf: async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`${BASE}/api/parse-pdf`, { method: "POST", body: fd });
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => null)) as { detail?: string } | null;
+      throw new Error(detail?.detail ?? "PDF parse failed");
+    }
+    return res.json() as Promise<{ text: string; pages: number }>;
+  },
+
+  health: () => fetch(`${BASE}/api/health`).then((r) => r.ok).catch(() => false),
+};
