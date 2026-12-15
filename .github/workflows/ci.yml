@@ -62,7 +62,7 @@ jobs:
       - name: Run tests
         run: |
           set +e
-          python _dbg2.py 2>&1
+          if [ -f _dbg2.py ]; then python _dbg2.py; echo "DBG2_EXIT=$?"; else echo "DBG2_MISSING"; exit 99; fi
           pytest -q > /tmp/pytest.log 2>&1
           EC=$?
           echo "EXIT_CODE=$EC" >> /tmp/pytest.log
