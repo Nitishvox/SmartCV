@@ -147,6 +147,8 @@ cd apps/web && npm run typecheck && npm run build
 │     └─ lib/                  # types, API client, resume helpers
 ├─ services/
 │  └─ api/                     # FastAPI app
+│     ├─ index.py              # Vercel entrypoint (exposes app)
+│     ├─ vercel.json           # Vercel function settings
 │     ├─ app/routers/          # HTTP endpoints
 │     ├─ app/services/         # ats, safety, agent, cover letter
 │     └─ tests/                # pytest
@@ -171,13 +173,44 @@ cd apps/web && npm run typecheck && npm run build
 | `POST` | `/api/parse-pdf` | Parser X-Ray: raw extracted PDF text |
 | `POST` | `/api/fetch-jd` | Best-effort fetch + strip of a posting URL |
 
-## Deployment
+## Deployment (Vercel)
 
-- **Frontend** — deploy `apps/web` to Vercel. Set `NEXT_PUBLIC_API_URL` to the public API URL.
-- **Backend** — deploy `services/api` to any Python host (Vercel Python Functions, Fly.io, Render,
-  a VPS). Set `GROQ_API_KEY` (optional) and `CORS_ORIGINS` to your frontend origin.
+Deploy the app as two Vercel projects from the same repository: the API first, then the web app.
+
+### 1. API project (`services/api`)
+
+1. In Vercel: **Add New → Project**, choose this repository.
+2. Set **Root Directory** to `services/api`. Vercel detects FastAPI from `requirements.txt` and
+   `index.py` (which exposes `app` from `app/main.py`). No build command is needed.
+3. Add these environment variables:
+   - `GROQ_API_KEY` — optional server key. Without it, users can paste their own key in Settings.
+   - `CORS_ORIGINS` — the frontend URL. You can add it after step 2, then redeploy.
+4. Deploy and copy the project URL (for example `https://smartcv-api.vercel.app`).
+   Check `https://<api-url>/api/health` returns `{"status":"ok"}`.
+
+### 2. Web project (`apps/web`)
+
+1. In Vercel: **Add New → Project**, choose the same repository.
+2. Set **Root Directory** to `apps/web`. Vercel detects Next.js (build: `next build`).
+3. Add this environment variable:
+   - `NEXT_PUBLIC_API_URL` — the API project URL from step 1 (no trailing slash).
+4. Deploy and copy the frontend URL (for example `https://smartcv.vercel.app`).
+
+### 3. Connect them
+
+1. Open the API project → **Settings → Environment Variables**.
+2. Set `CORS_ORIGINS` to the frontend URL. Add preview URLs as a comma-separated list if you
+   use them, for example `https://smartcv.vercel.app,https://smartcv-git-main-you.vercel.app`.
+3. Redeploy the API project.
+
+Notes:
+
+- `NEXT_PUBLIC_API_URL` is read at build time. After you change it, redeploy the web project.
+- `services/api/.env` is not uploaded to Vercel. Set real values in the Vercel dashboard.
 - **Database** — not required. Resumes live in the browser. If you add accounts later, keep the
   schema boundary in `services/api/app/models.py`.
+- **Other Python hosts** — `services/api` also runs on Fly.io, Render or a VPS with
+  `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `GROQ_API_KEY` and `CORS_ORIGINS`.
 
 ## Troubleshooting
 
