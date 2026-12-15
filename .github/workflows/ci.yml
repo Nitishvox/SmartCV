@@ -62,8 +62,7 @@ jobs:
       - name: Run tests
         run: |
           set +e
-          ls -la
-          ls -la tests/ 2>&1 | head
+          python -c "import app.main; print('IMPORT_OK')" 2>&1
           pytest -q > /tmp/pytest.log 2>&1
           EC=$?
           echo "EXIT_CODE=$EC" >> /tmp/pytest.log
