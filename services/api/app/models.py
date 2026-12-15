@@ -3,7 +3,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_MODEL = "qwen/qwen3.8-27b"
 
 
 class Experience(BaseModel):
@@ -98,6 +98,12 @@ class AgentResult(BaseModel):
     extracted_text: str = ""
     agent_mode: str = "local"  # groq | local-fallback
     steps: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class ImportResult(BaseModel):
+    resume: Resume
+    mode: str = "local-fallback"  # groq | local-fallback
     warnings: list[str] = Field(default_factory=list)
 
 

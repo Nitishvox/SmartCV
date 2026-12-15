@@ -1,4 +1,4 @@
-import type { AgentResult, CoverLetterResult, Resume } from "./types";
+import type { AgentResult, CoverLetterResult, ImportResult, Resume } from "./types";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -38,7 +38,7 @@ export const api = {
   fetchJd: (url: string) => post<{ text: string }>("/api/fetch-jd", { url }),
 
   importText: (text: string, model: string, key?: string) =>
-    post<Resume>("/api/import-text", { text, model, groq_api_key: key || null }),
+    post<ImportResult>("/api/import-text", { text, model, groq_api_key: key || null }),
 
   parsePdf: async (file: File) => {
     const fd = new FormData();

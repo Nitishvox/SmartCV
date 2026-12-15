@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { emptyResume, normalizeResume, removeBulletAt, sampleResume, toggleBulletAt } from "@/lib/resume";
 import {
   DEFAULT_MODEL,
+  GROQ_MODELS,
   SAMPLE_JD,
   TEMPLATES,
   uid,
@@ -63,6 +64,7 @@ export default function BuilderPage() {
   const [model, setModel] = useState(DEFAULT_MODEL);
   const [importText, setImportText] = useState("");
   const [importNote, setImportNote] = useState("");
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
   // Hydrate from the browser, then keep everything local.
   useEffect(() => {
@@ -75,7 +77,7 @@ export default function BuilderPage() {
       setJd(localStorage.getItem("smartcv-jd") ?? "");
       setGroqKey(localStorage.getItem("smartcv-groq") ?? "");
       const savedModel = localStorage.getItem("smartcv-model");
-      if (savedModel) setModel(savedModel);
+      if (savedModel && GROQ_MODELS.includes(savedModel)) setModel(savedModel);
       const savedTemplate = localStorage.getItem("smartcv-template") as TemplateId | null;
       if (savedTemplate && TEMPLATES.some((t) => t.id === savedTemplate)) setTemplate(savedTemplate);
       const savedCover = localStorage.getItem("smartcv-cover");
@@ -301,9 +303,10 @@ export default function BuilderPage() {
     setBusy("import");
     setError("");
     setImportNote("");
+    setImportWarnings([]);
     try {
-      const parsed = await api.importText(text, model, groqKey || undefined);
-      const filled = normalizeResume(parsed);
+      const result = await api.importText(text, model, groqKey || undefined);
+      const filled = normalizeResume(result.resume);
       if (filled.experience.length === 0) {
         filled.experience = [
           {
@@ -321,8 +324,15 @@ export default function BuilderPage() {
       setResume(filled);
       setDecided({});
       setResult(null);
-      setImportNote("Imported — check every field in Content, then tailor it to a job.");
-      setTab("content");
+      setImportWarnings(result.warnings);
+      const roles = filled.experience.length;
+      const education = filled.education.length;
+      const skills = filled.skills.length;
+      const source = result.mode === "groq" ? "AI extraction" : "built-in parser";
+      setImportNote(
+        `Imported with ${source}: ${roles} role${roles === 1 ? "" : "s"}, ` +
+          `${education} education ${education === 1 ? "entry" : "entries"}, ${skills} skills. Check every field.`,
+      );
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -333,15 +343,28 @@ export default function BuilderPage() {
   async function importPdfFile(file: File) {
     setBusy("import");
     setError("");
+    setImportNote("");
+    setImportWarnings([]);
     try {
       const parsed = await api.parsePdf(file);
       setImportText(parsed.text);
-      await runImport(parsed.text);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setBusy(null);
     }
+  }
+
+  function updateImportText(value: string) {
+    setImportText(value);
+    if (importNote) setImportNote("");
+    if (importWarnings.length) setImportWarnings([]);
+  }
+
+  function clearImportText() {
+    setImportText("");
+    setImportNote("");
+    setImportWarnings([]);
   }
 
   async function uploadPdf(file: File) {
@@ -423,6 +446,7 @@ export default function BuilderPage() {
     setResult(null);
     setCover(null);
     setImportNote("");
+    setImportWarnings([]);
   }
 
   function clearAll() {
@@ -431,6 +455,7 @@ export default function BuilderPage() {
     setResult(null);
     setCover(null);
     setImportNote("");
+    setImportWarnings([]);
   }
 
   return (
@@ -600,10 +625,14 @@ export default function BuilderPage() {
               <ImportPanel
                 busy={busy === "import"}
                 text={importText}
-                onTextChange={setImportText}
+                onTextChange={updateImportText}
                 onImport={() => void runImport(importText)}
                 onPdf={importPdfFile}
+                onClearText={clearImportText}
                 note={importNote}
+                warnings={importWarnings}
+                onReview={() => setTab("content")}
+                apiOnline={apiOnline}
               />
             )}
 

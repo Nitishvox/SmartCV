@@ -10,8 +10,8 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from pypdf import PdfReader
 
 from ..models import (
-    AgentResult, CoverLetterRequest, CoverLetterResult, ImportTextRequest,
-    ScoreRequest, TailorRequest, UrlRequest, Resume,
+    AgentResult, CoverLetterRequest, CoverLetterResult, ImportResult,
+    ImportTextRequest, ScoreRequest, TailorRequest, UrlRequest, Resume,
 )
 from ..services import ats
 from ..services.agent import run_agent, structure_resume
@@ -25,10 +25,10 @@ def health():
     return {"status": "ok", "service": "smartcv"}
 
 
-@router.post("/import-text", response_model=Resume)
+@router.post("/import-text", response_model=ImportResult)
 def import_text(req: ImportTextRequest):
     """Turn pasted/uploaded resume text into structured fields via Groq (or a
-    deterministic heuristic when no key is configured)."""
+    deterministic parser when no key is configured)."""
     if len(req.text.strip()) < 40:
         raise HTTPException(422, "That text is too short to be a resume — paste the full resume text.")
     return structure_resume(req.text, req.model, req.groq_api_key)

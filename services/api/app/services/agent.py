@@ -16,8 +16,9 @@ import re
 from typing import TypedDict
 
 from langgraph.graph import StateGraph, END
-from ..models import DEFAULT_MODEL, Resume, BulletSuggestion
+from ..models import DEFAULT_MODEL, ImportResult, Resume, BulletSuggestion
 from . import ats, safety
+from .import_parser import parse_resume_text
 
 
 class State(TypedDict, total=False):
@@ -202,28 +203,19 @@ def build_graph():
     return g.compile()
 
 
-def _heuristic_structure(text: str) -> Resume:
-    """No-LLM fallback: lift obvious fields (email/phone/name/skills) from raw text."""
-    email_m = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", text)
-    phone_m = re.search(r"\+?\d[\d\s().-]{7,}\d", text)
-    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    name = lines[0][:60] if lines else ""
-    title = lines[1][:80] if len(lines) > 1 else ""
-    low = text.lower()
-    skills = [s for s in ats.SKILL_LEXICON if s in low]
-    return Resume(
-        name=name, title=title,
-        email=email_m.group(0) if email_m else "",
-        phone=phone_m.group(0) if phone_m else "",
-        summary="", skills=[s.title() for s in skills],
-    )
+def structure_resume(text: str, model: str, api_key: str | None) -> ImportResult:
+    """Parse raw resume text (pasted or PDF-extracted) into structured fields.
 
-
-def structure_resume(text: str, model: str, api_key: str | None) -> Resume:
-    """Parse raw resume text (pasted or PDF-extracted) into structured fields."""
+    With a Groq key the model extracts fields. Without one, or on any failure,
+    the deterministic parser runs. Either way the user reviews every field.
+    """
     key = api_key or os.getenv("GROQ_API_KEY", "")
     if not key:
-        return _heuristic_structure(text)
+        return ImportResult(
+            resume=parse_resume_text(text),
+            mode="local-fallback",
+            warnings=["No Groq key — used the built-in parser. Review every field before tailoring."],
+        )
     try:
         from langchain_groq import ChatGroq
         from langchain_core.output_parsers import JsonOutputParser
@@ -245,9 +237,13 @@ def structure_resume(text: str, model: str, api_key: str | None) -> Resume:
         out.setdefault("experience", [])
         out.setdefault("education", [])
         out.setdefault("skills", [])
-        return Resume(**out)
-    except Exception:
-        return _heuristic_structure(text)
+        return ImportResult(resume=Resume(**out), mode="groq")
+    except Exception as exc:
+        return ImportResult(
+            resume=parse_resume_text(text),
+            mode="local-fallback",
+            warnings=[f"Groq call failed ({type(exc).__name__}); used the built-in parser. Review every field."],
+        )
 
 
 def run_agent(resume: Resume, jd: str, model: str, api_key: str | None) -> dict:

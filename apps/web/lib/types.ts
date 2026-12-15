@@ -75,6 +75,12 @@ export interface CoverLetterResult {
   warnings: string[];
 }
 
+export interface ImportResult {
+  resume: Resume;
+  mode: "groq" | "local-fallback";
+  warnings: string[];
+}
+
 export type TemplateId = "single" | "double" | "timeline";
 
 export const TEMPLATES: { id: TemplateId; name: string; note: string }[] = [
@@ -84,9 +90,9 @@ export const TEMPLATES: { id: TemplateId; name: string; note: string }[] = [
 ];
 
 export const GROQ_MODELS = [
-  "llama-3.3-70b-versatile",
+  "qwen/qwen3.8-27b",
   "openai/gpt-oss-120b",
-  "llama-3.1-8b-instant",
+  "openai/gpt-oss-20b",
 ];
 
 export const DEFAULT_MODEL = GROQ_MODELS[0];

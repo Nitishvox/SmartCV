@@ -1,6 +1,7 @@
-from app.models import Resume, Experience, Education
+from app.models import DEFAULT_MODEL, Resume, Experience, Education
 from app.services import ats, safety
 from app.services.cover_letter import write_cover_letter
+from app.services.import_parser import parse_resume_text
 
 
 def sample_resume() -> Resume:
@@ -71,10 +72,53 @@ def test_safety_allows_claimed_skill():
     assert status == "ok"
 
 
+def test_local_parser_extracts_experience_education_and_skills():
+    text = """Jane Cooper
+Product Designer
+jane@email.com · (555) 010-1234 · Austin, TX
+
+Summary
+Product designer with 5 years of experience building design systems.
+
+Experience
+Senior Product Designer — Studio North
+Jan 2021 – Present
+Austin, TX
+• Built a design system used by four product teams
+• Ran usability tests with 20 customers
+
+Product Designer — Brightpath
+Jun 2018 – Dec 2020
+• Designed onboarding flows for a mobile app
+
+Education
+University of Texas at Austin
+B.F.A. in Design
+2014 – 2018
+
+Skills
+Figma, Design Systems, User Research, Prototyping
+"""
+    r = parse_resume_text(text)
+    assert r.name == "Jane Cooper"
+    assert r.title == "Product Designer"
+    assert r.email == "jane@email.com"
+    assert "Austin, TX" in r.location
+    assert len(r.experience) == 2
+    assert r.experience[0].company == "Studio North"
+    assert "design system" in r.experience[0].bullets[0].lower()
+    assert r.experience[0].start == "Jan 2021"
+    assert r.experience[0].end == "Present"
+    assert len(r.education) == 1
+    assert "University of Texas" in r.education[0].school
+    assert "Design" in r.education[0].field
+    assert "Figma" in r.skills
+
+
 def test_local_cover_letter_does_not_invent_missing_skills():
     r = sample_resume()
     jd = "Senior Backend Engineer at Northwind. Requires Python, FastAPI, Kubernetes and AWS."
-    result = write_cover_letter(r, jd, "llama-3.3-70b-versatile", api_key=None)
+    result = write_cover_letter(r, jd, DEFAULT_MODEL, api_key=None)
     assert result.mode == "local-fallback"
     assert "Alex Rivera" in result.text
     assert "kubernetes" not in result.text.lower()

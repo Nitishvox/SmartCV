@@ -32,6 +32,8 @@ Other deliberate choices:
   component renders the live preview and the print target, so what you see is what you export.
 - **Grounded cover letter** — built from your resume and the posting; it may reuse your facts and
   matched skills, not invent stories.
+- **Import that works without a key** — a deterministic parser pulls roles, dates, education and
+  skills from pasted or PDF text. You review the extracted text before it replaces your resume.
 - **Bring your own key** — a free Groq key enables full rewrites; the built-in local engine works
   with no key at all. Keys are sent per request and never stored server-side.
 
@@ -151,6 +153,14 @@ cd apps/web && npm run typecheck && npm run build
   a VPS). Set `GROQ_API_KEY` (optional) and `CORS_ORIGINS` to your frontend origin.
 - **Database** — not required. Resumes live in the browser. If you add accounts later, keep the
   schema boundary in `services/api/app/models.py`.
+
+## Troubleshooting
+
+- **The page loads without styles.** Stop the dev server, delete `apps/web/.next`, then run
+  `npm run dev` again. Do not run `npm run build` while `next dev` is running — both write to
+  `.next`, and the dev server can then serve a stylesheet that does not exist.
+- **Groq says “model not found”.** Pick a model your key can use in the builder's Settings tab.
+  The list lives in `apps/web/lib/types.ts` and the default is in `services/api/app/models.py`.
 
 ## Honesty rules for AI changes
 
