@@ -62,7 +62,9 @@ jobs:
       - name: Run tests
         run: |
           set +e
-          pytest -q "tests/test_services.py::test_format_score_without_jd" > /tmp/pytest.log 2>&1
+          ls -la
+          ls -la tests/ 2>&1 | head
+          pytest -q > /tmp/pytest.log 2>&1
           EC=$?
           echo "EXIT_CODE=$EC" >> /tmp/pytest.log
           cat /tmp/pytest.log
