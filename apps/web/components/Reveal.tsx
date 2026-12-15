@@ -22,19 +22,28 @@ export function Reveal({
       setVisible(true);
       return;
     }
+    let done = false;
+    const show = () => {
+      if (done) return;
+      done = true;
+      setVisible(true);
+      observer.disconnect();
+    };
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setVisible(true);
-            observer.disconnect();
-          }
+          if (entry.isIntersecting) show();
         }
       },
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.05 },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0.01 },
     );
     observer.observe(node);
-    return () => observer.disconnect();
+    // Safety net: never leave content stuck invisible.
+    const fallback = window.setTimeout(show, 1200);
+    return () => {
+      window.clearTimeout(fallback);
+      observer.disconnect();
+    };
   }, []);
 
   return (
