@@ -990,6 +990,12 @@ export default function BuilderPage() {
     setImportWarnings([]);
   }
 
+  function exportMyData() {
+    const payload = { resume, design, template, jd, exportedAt: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    saveBlob(blob, "smartcv-data.json");
+  }
+
   function clearAll() {
     setResume(emptyResume());
     setDecided({});
@@ -1281,6 +1287,7 @@ export default function BuilderPage() {
                 onModelChange={setModel}
                 onResetSample={resetSample}
                 onClearAll={clearAll}
+                onExportData={exportMyData}
               />
             )}
           </div>

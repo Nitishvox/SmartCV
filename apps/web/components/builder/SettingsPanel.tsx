@@ -10,6 +10,7 @@ export function SettingsPanel({
   onModelChange,
   onResetSample,
   onClearAll,
+  onExportData,
 }: {
   groqKey: string;
   onGroqKeyChange: (value: string) => void;
@@ -17,6 +18,7 @@ export function SettingsPanel({
   onModelChange: (value: string) => void;
   onResetSample: () => void;
   onClearAll: () => void;
+  onExportData: () => void;
 }) {
   return (
     <div className="space-y-6">
@@ -67,6 +69,13 @@ export function SettingsPanel({
           className="flex items-center gap-2 text-[13px] font-semibold text-ink-soft hover:text-ink"
         >
           <RotateCcw size={14} /> Reset to sample resume
+        </button>
+        <button
+          type="button"
+          onClick={onExportData}
+          className="flex items-center gap-2 text-[13px] font-semibold text-ink-soft hover:text-ink"
+        >
+          <ShieldCheck size={14} /> Export my data (JSON)
         </button>
         <button
           type="button"

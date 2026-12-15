@@ -118,8 +118,8 @@ def export_pdf(req: PdfRequest):
         raise HTTPException(422, "Add your name, skills or a role before downloading a PDF.")
     try:
         data = resume_to_pdf(r, req)
-    except Exception as exc:  # never return a broken file
-        raise HTTPException(500, f"Could not build the PDF file: {exc}") from exc
+    except Exception:  # never return a broken file or leak internals
+        raise HTTPException(500, "Could not build the PDF file. Please try again or use the print option.")
     return Response(
         content=data,
         media_type="application/pdf",
@@ -146,8 +146,8 @@ async def parse_pdf(file: UploadFile = File(...)):
     try:
         reader = PdfReader(io.BytesIO(data))
         text = "\n".join((p.extract_text() or "") for p in reader.pages)
-    except Exception as exc:
-        raise HTTPException(422, f"Could not read that PDF: {exc}") from exc
+    except Exception:
+        raise HTTPException(422, "Could not read that PDF. It may be scanned images or damaged.")
     if not text.strip():
         raise HTTPException(422, "No extractable text found — the file may be scanned images.")
     return {"text": text.strip(), "pages": len(reader.pages)}
@@ -185,8 +185,8 @@ def fetch_jd(req: UrlRequest):
         html = resp.text[:400_000]
     except HTTPException:
         raise
-    except Exception as exc:
-        raise HTTPException(422, f"Could not fetch that URL: {exc}") from exc
+    except Exception:
+        raise HTTPException(422, "Could not fetch that URL. Paste the job description instead.")
     text = _STRIP.sub(" ", _TAG.sub(" ", html))
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n\n", text).strip()
