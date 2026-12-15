@@ -149,3 +149,27 @@ export function emptyResume(): Resume {
 export function sampleResume(): Resume {
   return normalizeResume(SAMPLE_RESUME);
 }
+
+/** Trim a resume so it fits on roughly one A4 page.
+ *  Keeps the most important content and drops the rest. */
+export function trimToOnePage(r: Resume): Resume {
+  const trimText = (s: string, max: number) =>
+    s.length <= max ? s : s.slice(0, max).replace(/\s+\S*$/, "") + "…";
+  return {
+    ...r,
+    summary: trimText(r.summary, 260),
+    skills: r.skills.slice(0, 12),
+    experience: r.experience.map((e) => ({
+      ...e,
+      bullets: e.bullets.slice(0, 3),
+      hidden_bullets: [],
+    })),
+    projects: r.projects.map((p) => ({
+      ...p,
+      bullets: p.bullets.slice(0, 3),
+      hidden_bullets: [],
+    })),
+    achievements: r.achievements.slice(0, 6),
+    customSections: r.customSections.map((s) => ({ ...s, items: s.items.slice(0, 5) })),
+  };
+}

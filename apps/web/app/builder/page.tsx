@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -30,7 +30,7 @@ import { ScoresPanel } from "@/components/builder/ScoresPanel";
 import { SettingsPanel } from "@/components/builder/SettingsPanel";
 import { TailorPanel } from "@/components/builder/TailorPanel";
 import { api } from "@/lib/api";
-import { emptyResume, normalizeResume, removeBulletAt, removeBulletAtProject, sampleResume, toggleBulletAt, toggleBulletAtProject } from "@/lib/resume";
+import { emptyResume, normalizeResume, removeBulletAt, removeBulletAtProject, sampleResume, toggleBulletAt, toggleBulletAtProject, trimToOnePage } from "@/lib/resume";
 import {
   DEFAULT_DESIGN,
   DEFAULT_TEMPLATE_ID,
@@ -127,6 +127,8 @@ export default function BuilderPage() {
   const [appliedActions, setAppliedActions] = useState<number[]>([]);
   const [tab, setTab] = useState<Tab>("content");
   const [showPreviewMobile, setShowPreviewMobile] = useState(false);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
 
   const [result, setResult] = useState<AgentResult | null>(null);
   const [decided, setDecided] = useState<Record<string, "accepted" | "rejected">>({});
@@ -249,6 +251,21 @@ export default function BuilderPage() {
       /* ignore */
     }
   }, [cover]);
+
+  // Check whether the rendered resume exceeds one A4 page (297mm ~ 1123px).
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const check = () => {
+      const pxPerMm = 96 / 25.4;
+      const pageHeight = 297 * pxPerMm;
+      setOverflows(el.scrollHeight > pageHeight + 4);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [resume, design, template]);
 
   const patch = (p: Partial<Resume>) => setResume((r) => ({ ...r, ...p }));
 
@@ -1273,7 +1290,19 @@ export default function BuilderPage() {
           className={`${showPreviewMobile ? "flex" : "hidden"} desk min-w-0 flex-1 overflow-y-auto md:flex`}
         >
           <div className="mx-auto w-full max-w-[860px] px-4 py-8">
-            <div id="resume-print" className="paper-sheet mx-auto w-full max-w-[794px]">
+            {overflows && (
+              <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-[12px] text-warn">
+                <span>Content exceeds one page. Trim it to fit one page.</span>
+                <button
+                  type="button"
+                  onClick={() => setResume((r) => trimToOnePage(r))}
+                  className="btn btn-ghost px-2.5 py-1 text-[12px]"
+                >
+                  Fit to one page
+                </button>
+              </div>
+            )}
+            <div id="resume-print" ref={canvasRef} className="paper-sheet mx-auto w-full max-w-[794px]">
               <ResumeCanvas resume={resume} template={template} design={design} />
             </div>
             <p className="mt-4 text-center text-[11.5px] text-ink-soft">
