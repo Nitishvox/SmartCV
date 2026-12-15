@@ -13,7 +13,18 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        working-directory: ${{ github.workspace }}
+        run: |
+          rm -rf /tmp/src
+          git clone --depth=1 "https://github.com/${{ github.repository }}.git" /tmp/src
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            cd /tmp/src
+            git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr"
+            git checkout pr
+          fi
+          cp -a /tmp/src/. .
+          rm -rf /tmp/src/.git
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -30,7 +41,18 @@ jobs:
       run:
         working-directory: services/api
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        working-directory: ${{ github.workspace }}
+        run: |
+          rm -rf /tmp/src
+          git clone --depth=1 "https://github.com/${{ github.repository }}.git" /tmp/src
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            cd /tmp/src
+            git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr"
+            git checkout pr
+          fi
+          cp -a /tmp/src/. .
+          rm -rf /tmp/src/.git
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
