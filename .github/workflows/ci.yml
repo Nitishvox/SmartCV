@@ -61,12 +61,11 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Run tests
         run: |
-          set -o pipefail
-          pytest -q 2>&1 | tee /tmp/pytest.log
-          echo "EXIT=${PIPESTATUS[0]}" | tee -a /tmp/pytest.log
-      - name: Upload test log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pytest-log
-          path: /tmp/pytest.log
+          set +e
+          pytest -q > /tmp/pytest.log 2>&1
+          EC=$?
+          echo "EXIT_CODE=$EC" >> /tmp/pytest.log
+          cat /tmp/pytest.log
+          echo "---SUMMARY---"
+          cat /tmp/pytest.log >> "$GITHUB_STEP_SUMMARY"
+          exit $EC
