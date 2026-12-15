@@ -378,7 +378,7 @@ def test_ai_command_local_moves_and_hides_sections(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     moved = run_command(sample_resume(), "", "move education up", DesignState(), DEFAULT_MODEL, None)
     order = next(a for a in moved.actions if a.kind == "section_order")
-    assert order.order == ["summary", "skills", "education", "experience"]
+    assert order.order == ["summary", "skills", "education", "experience", "projects", "certifications", "achievements"]
 
     hidden = run_command(sample_resume(), "", "hide summary", DesignState(), DEFAULT_MODEL, None)
     action = next(a for a in hidden.actions if a.kind == "hidden_sections")
