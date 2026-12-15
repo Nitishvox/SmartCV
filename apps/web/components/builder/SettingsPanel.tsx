@@ -62,7 +62,7 @@ export function SettingsPanel({
 
       <div>
         <p className="field-label">Template</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {TEMPLATES.map((t) => (
             <button
               key={t.id}

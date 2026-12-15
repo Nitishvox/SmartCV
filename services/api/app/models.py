@@ -91,6 +91,10 @@ class AgentResult(BaseModel):
     missing_keywords: list[str] = Field(default_factory=list)
     jd_title: str = ""
     jd_skills: list[str] = Field(default_factory=list)
+    jd_required_skills: list[str] = Field(default_factory=list)
+    jd_preferred_skills: list[str] = Field(default_factory=list)
+    jd_seniority: str = ""
+    jd_years: Optional[int] = None
     format_score: int = 0
     match_score: Optional[int] = None
     format_breakdown: list[ScoreBreakdown] = Field(default_factory=list)
@@ -104,6 +108,16 @@ class AgentResult(BaseModel):
 class ImportResult(BaseModel):
     resume: Resume
     mode: str = "local-fallback"  # groq | local-fallback
+    warnings: list[str] = Field(default_factory=list)
+
+
+class LatexRequest(BaseModel):
+    resume: Resume
+
+
+class LatexExportResult(BaseModel):
+    tex: str = ""
+    filename: str = "smartcv-resume.tex"
     warnings: list[str] = Field(default_factory=list)
 
 

@@ -17,7 +17,7 @@ question in two and shows the math:
 | | Format Score | Job Match Score |
 |---|---|---|
 | **Needs a job description?** | No | Yes |
-| **What it measures** | Does this PDF survive machine extraction — reading order, contact details, section headings, parseable dates, content depth | Keyword overlap, skills coverage, title match, section completeness, date consistency against this posting |
+| **What it measures** | Does this PDF survive machine extraction — reading order, contact details, section headings, parseable dates, content depth, quantified results, strong bullet openings, readable bullet length | Required keyword coverage (with aliases like Postgres/K8s/JS), skills coverage, title match, section completeness, date consistency, quantified impact against this posting |
 | **Where it comes from** | `services/api/app/services/ats.py` — plain Python | `services/api/app/services/ats.py` — plain Python |
 | **When it is shown** | As soon as a resume exists | Only after a JD is pasted |
 
@@ -28,8 +28,14 @@ Other deliberate choices:
 - **Real Parser X-Ray** — upload a PDF and read the exact text an ATS extracts.
 - **No invented claims** — `safety.py` flags new numbers, tools, titles and names in every suggestion.
 - **Master resume with toggleable bullets** — hide a bullet for one application, keep it for the next.
-- **Three templates** — Single Column (ATS-safe default), Double Column, Timeline. The same React
-  component renders the live preview and the print target, so what you see is what you export.
+- **Four templates, plus Overleaf** — Single Column (ATS-safe default), Double Column, Timeline,
+  and an Overleaf-style layout. The same React component renders the live preview and the print
+  target. The **Overleaf** tab exports a compilable `.tex` file (classic single-column layout) that
+  you can download and compile on Overleaf with pdfLaTeX. Hidden bullets stay out of the `.tex`.
+- **ATS job description paste test** — paste a posting in the Scores tab. SmartCV reads the job
+  title, seniority, years asked, required skills and nice-to-have skills (before/after the
+  "Preferred / Nice to have" heading), then shows matched and missing keywords with the weighted
+  breakdown.
 - **Grounded cover letter** — built from your resume and the posting; it may reuse your facts and
   matched skills, not invent stories.
 - **Import that works without a key** — a deterministic parser pulls roles, dates, education and
@@ -107,7 +113,7 @@ tab (stored only in your browser, sent per request).
 ## Tests and checks
 
 ```bash
-# Backend — plain-code scoring, safety net, cover letter grounding
+# Backend — ATS scoring + JD paste test, LaTeX export, safety net, cover letter grounding
 cd services/api && pytest -q
 
 # Frontend — typecheck and production build
@@ -141,7 +147,8 @@ cd apps/web && npm run typecheck && npm run build
 | `GET` | `/api/health` | Health check |
 | `POST` | `/api/import-text` | Structure pasted resume text |
 | `POST` | `/api/tailor` | Run the tailoring pipeline |
-| `POST` | `/api/score` | Format Score + optional Job Match Score |
+| `POST` | `/api/score` | Format Score + optional Job Match Score (JD profile included) |
+| `POST` | `/api/export-latex` | Overleaf-ready `.tex` file built from the resume |
 | `POST` | `/api/cover-letter` | Grounded cover letter draft |
 | `POST` | `/api/parse-pdf` | Parser X-Ray: raw extracted PDF text |
 | `POST` | `/api/fetch-jd` | Best-effort fetch + strip of a posting URL |

@@ -59,8 +59,8 @@ const FEATURES = [
   },
   {
     icon: FileText,
-    title: "Three clean templates",
-    body: "Single Column, Double Column and Timeline. Plain CSS, no tables, no decoration that breaks a parser.",
+    title: "Four templates, plus LaTeX",
+    body: "Single Column, Double Column, Timeline and an Overleaf-ready LaTeX export. Plain CSS, no tables, nothing that breaks a parser.",
   },
   {
     icon: Mail,
@@ -92,6 +92,12 @@ const TEMPLATE_CARDS: { id: TemplateId; name: string; note: string; blurb: strin
     name: "Timeline",
     note: "Story-led roles",
     blurb: "A clear vertical path through your roles, with a restrained accent.",
+  },
+  {
+    id: "latex",
+    name: "Overleaf / LaTeX",
+    note: "Compile in Overleaf",
+    blurb: "Classic single-column Overleaf layout. Download the .tex, upload it to Overleaf and compile with pdfLaTeX.",
   },
 ];
 
@@ -130,6 +136,17 @@ function TemplateThumb({ kind }: { kind: TemplateId }) {
                 <div className="h-1 w-2/3 rounded bg-line" />
                 <div className="mt-1 h-1 w-1/2 rounded bg-line" />
               </div>
+            ))}
+          </div>
+        )}
+        {kind === "latex" && (
+          <div className="mt-2 space-y-1.5">
+            <div className="mx-auto h-2 w-2/5 rounded bg-ink/80" />
+            <div className="mx-auto h-1 w-1/4 rounded bg-line" />
+            <div className="mx-auto h-1 w-1/3 rounded bg-line" />
+            <div className="mt-2 h-1 w-full rounded bg-ink/50" />
+            {[100, 90, 96, 84].map((w, i) => (
+              <div key={i} className="h-1 rounded bg-line" style={{ width: `${w}%` }} />
             ))}
           </div>
         )}
@@ -255,7 +272,8 @@ export default function Home() {
               </div>
               <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">
                 Does this PDF survive machine extraction? Reading order, contact details, section
-                headings, parseable dates and content depth.
+                headings, parseable dates, content depth, quantified results, action verbs and
+                bullet length.
               </p>
               <dl className="mt-4 space-y-2 text-[12.5px]">
                 <div className="flex gap-2">
@@ -281,8 +299,8 @@ export default function Home() {
                 </span>
               </div>
               <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">
-                Keyword overlap, skills coverage, title match, section completeness and date
-                consistency against this specific posting.
+                Required keyword overlap, skills coverage, title match, section completeness, date
+                consistency and quantified impact against this specific posting.
               </p>
               <dl className="mt-4 space-y-2 text-[12.5px]">
                 <div className="flex gap-2">
@@ -358,16 +376,16 @@ export default function Home() {
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">Templates</p>
               <h2 className="mt-3 font-serif text-[32px] font-semibold leading-tight sm:text-[38px]">
-                Three layouts. One honest export.
+                Four layouts. One honest export.
               </h2>
             </div>
             <p className="max-w-md text-[13.5px] leading-relaxed text-ink-soft">
               Single Column is the ATS-safe default. Double Column is labeled because modern ATS read
-              it. Timeline is for story-led roles.
+              it. Timeline is for story-led roles. Overleaf exports a compilable LaTeX file.
             </p>
           </div>
         </Reveal>
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {TEMPLATE_CARDS.map((t, i) => (
             <Reveal key={t.id} delay={i * 80} className="card p-5">
               <TemplateThumb kind={t.id} />
@@ -404,8 +422,8 @@ export default function Home() {
               <ul className="mt-4 space-y-2 text-[12.5px] text-ink-soft">
                 {[
                   "Unlimited resumes and exports",
-                  "All three templates",
-                  "Parser X-Ray and both scores",
+                  "All four templates and LaTeX export",
+                  "ATS paste test, Parser X-Ray and both scores",
                   "Cover letter drafts",
                   "No account, no watermark",
                 ].map((item) => (

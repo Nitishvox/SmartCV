@@ -11,11 +11,13 @@ from pypdf import PdfReader
 
 from ..models import (
     AgentResult, CoverLetterRequest, CoverLetterResult, ImportResult,
-    ImportTextRequest, ScoreRequest, TailorRequest, UrlRequest, Resume,
+    ImportTextRequest, LatexExportResult, LatexRequest, ScoreRequest,
+    TailorRequest, UrlRequest, Resume,
 )
 from ..services import ats
 from ..services.agent import run_agent, structure_resume
 from ..services.cover_letter import write_cover_letter
+from ..services.latex_export import export_filename, resume_to_latex
 
 router = APIRouter(tags=["agent"])
 
@@ -49,14 +51,33 @@ def score(req: ScoreRequest):
                          steps=["Computed format + job-match scores (plain code, no AI)"])
     if req.job_description and req.job_description.strip():
         m_score, matched, missing, m_break = ats.match_score(req.resume, req.job_description)
-        title, skills = ats.extract_jd_skills(req.job_description)
+        profile = ats.extract_jd_profile(req.job_description)
         result.match_score = m_score
         result.match_breakdown = m_break
         result.matched_keywords = matched
         result.missing_keywords = missing
-        result.jd_title = title
-        result.jd_skills = skills
+        result.jd_title = profile["title"]
+        result.jd_skills = profile["skills"]
+        result.jd_required_skills = profile["required"]
+        result.jd_preferred_skills = profile["preferred"]
+        result.jd_seniority = profile["seniority"]
+        result.jd_years = profile["years"]
     return result
+
+
+@router.post("/export-latex", response_model=LatexExportResult)
+def export_latex(req: LatexRequest):
+    """Return an Overleaf-ready .tex file built from the current resume."""
+    r = req.resume
+    if not (r.name.strip() or r.skills or r.experience or r.education or r.summary.strip()):
+        raise HTTPException(422, "Add your name, skills or a role before exporting LaTeX.")
+    tex = resume_to_latex(r)
+    warnings: list[str] = []
+    if not r.experience:
+        warnings.append("No roles yet — the Experience section is empty.")
+    if not r.skills:
+        warnings.append("No skills yet — the Skills section is empty.")
+    return LatexExportResult(tex=tex, filename=export_filename(r), warnings=warnings)
 
 
 @router.post("/cover-letter", response_model=CoverLetterResult)

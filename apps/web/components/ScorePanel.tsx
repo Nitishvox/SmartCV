@@ -99,14 +99,14 @@ export function ScorePanel({
             </div>
             <Breakdown items={matchBreakdown} />
             <p className="mt-3 border-t border-line pt-3 text-[10.5px] leading-snug text-ink-soft">
-              Plain code — keyword overlap, skills coverage, title match, section completeness and date consistency.
+              Plain code — required keyword overlap, skills coverage, title match, section completeness, date consistency and quantified impact.
             </p>
           </>
         ) : (
           <div className="rounded-xl border border-dashed border-line bg-paper p-3">
             <p className="text-[12.5px] font-semibold text-ink">No job description yet.</p>
             <p className="mt-1 text-[11.5px] leading-snug text-ink-soft">
-              Paste one in Tailor to unlock the Job Match Score. We never invent a match number without a target job.
+              Paste one in Tailor or in the paste test below to unlock the Job Match Score. We never invent a match number without a target job.
             </p>
           </div>
         )}

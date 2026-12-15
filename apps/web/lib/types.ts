@@ -59,6 +59,10 @@ export interface AgentResult {
   missing_keywords: string[];
   jd_title: string;
   jd_skills: string[];
+  jd_required_skills: string[];
+  jd_preferred_skills: string[];
+  jd_seniority: string;
+  jd_years: number | null;
   format_score: number;
   match_score: number | null;
   format_breakdown: ScoreBreakdown[];
@@ -81,12 +85,19 @@ export interface ImportResult {
   warnings: string[];
 }
 
-export type TemplateId = "single" | "double" | "timeline";
+export interface LatexExport {
+  tex: string;
+  filename: string;
+  warnings: string[];
+}
+
+export type TemplateId = "single" | "double" | "timeline" | "latex";
 
 export const TEMPLATES: { id: TemplateId; name: string; note: string }[] = [
   { id: "single", name: "Single Column", note: "ATS-safe default" },
   { id: "double", name: "Double Column", note: "Modern ATS read it fine" },
   { id: "timeline", name: "Timeline", note: "Story-led roles" },
+  { id: "latex", name: "Overleaf", note: "LaTeX for Overleaf" },
 ];
 
 export const GROQ_MODELS = [

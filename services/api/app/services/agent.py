@@ -254,15 +254,22 @@ def run_agent(resume: Resume, jd: str, model: str, api_key: str | None) -> dict:
     })
     f_score, f_break = ats.format_score(resume)
     m_score = matched = missing = m_break = None
+    profile = {"title": "", "seniority": "", "years": None,
+               "required": [], "preferred": [], "skills": []}
     if jd.strip():
         m_score, matched, missing, m_break = ats.match_score(resume, jd)
+        profile = ats.extract_jd_profile(jd)
     return {
         "suggestions": final.get("suggestions", []),
         "summary_suggestion": final.get("summary_suggestion"),
         "matched_keywords": final.get("matched") or (matched or []),
         "missing_keywords": final.get("missing") or (missing or []),
-        "jd_title": final.get("jd_title", ""),
-        "jd_skills": final.get("jd_skills", []),
+        "jd_title": final.get("jd_title") or profile["title"],
+        "jd_skills": final.get("jd_skills") or profile["skills"],
+        "jd_required_skills": profile["required"],
+        "jd_preferred_skills": profile["preferred"],
+        "jd_seniority": profile["seniority"],
+        "jd_years": profile["years"],
         "format_score": f_score,
         "match_score": m_score,
         "format_breakdown": f_break,

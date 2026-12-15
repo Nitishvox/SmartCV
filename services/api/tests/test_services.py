@@ -1,7 +1,27 @@
-from app.models import DEFAULT_MODEL, Resume, Experience, Education
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.models import DEFAULT_MODEL, Education, Experience, Resume
 from app.services import ats, safety
 from app.services.cover_letter import write_cover_letter
 from app.services.import_parser import parse_resume_text
+from app.services.latex_export import escape_latex, resume_to_latex
+
+client = TestClient(app)
+
+PASTED_JD = """Senior Backend Engineer — Data Platform
+
+About the role
+We are hiring a Senior Backend Engineer to own services in our data platform.
+
+Requirements:
+- 4+ years of Python experience
+- Production experience with FastAPI, Postgres, Docker and Kubernetes (K8s)
+- Familiarity with AWS and CI/CD
+
+Nice to have:
+- Terraform and GraphQL
+"""
 
 
 def sample_resume() -> Resume:
@@ -21,8 +41,25 @@ def sample_resume() -> Resume:
 def test_format_score_without_jd():
     score, breakdown = ats.format_score(sample_resume())
     assert 0 <= score <= 100
-    assert len(breakdown) == 5
+    assert len(breakdown) == 8
     assert sum(b.weight for b in breakdown) == 100
+    labels = {b.label for b in breakdown}
+    assert {
+        "Contact details", "Standard section headings", "Parseable dates",
+        "Content depth", "Plain-text skills", "Quantified results",
+        "Strong bullet openings", "Readable bullet length",
+    } <= labels
+
+
+def test_format_score_rewards_metrics_and_strong_openings():
+    r = sample_resume()
+    low, _ = ats.format_score(r)
+    r.experience[0].bullets = [
+        "Built REST APIs in Python that cut report time by 40% for 12 support agents",
+        "Led migration of 3 services to Docker, reducing deploy time by 25%",
+    ]
+    high, _ = ats.format_score(r)
+    assert high > low
 
 
 def test_match_score_needs_jd_keywords():
@@ -32,6 +69,50 @@ def test_match_score_needs_jd_keywords():
     assert "kubernetes" in missing or "aws" in missing
     assert 0 <= score <= 100
     assert sum(b.weight for b in breakdown) == 100
+    weights = {b.label: b.weight for b in breakdown}
+    assert weights == {
+        "Keyword coverage": 35,
+        "Skills coverage": 20,
+        "Title alignment": 15,
+        "Section completeness": 10,
+        "Date consistency": 10,
+        "Quantified impact": 10,
+    }
+
+
+def test_jd_profile_splits_required_and_preferred_and_reads_aliases():
+    profile = ats.extract_jd_profile(PASTED_JD)
+    assert profile["title"] == "Senior Backend Engineer"
+    assert profile["seniority"] == "senior"
+    assert profile["years"] == 4
+    for skill in ("python", "fastapi", "postgresql", "docker", "kubernetes", "aws", "ci/cd"):
+        assert skill in profile["required"]
+    assert "terraform" in profile["preferred"]
+    assert "graphql" in profile["preferred"]
+    assert "postgresql" not in profile["preferred"]
+
+
+def test_alias_skills_match_resume_text():
+    r = sample_resume()
+    r.skills = ["Python", "Postgres", "K8s"]
+    jd = "Backend Engineer. Requirements: Python, Postgres, K8s, AWS."
+    _, matched, missing, _ = ats.match_score(r, jd)
+    assert "python" in matched
+    assert "postgresql" in matched
+    assert "kubernetes" in matched
+    assert "aws" in missing
+
+
+def test_pasted_jd_scores_relevant_job_higher():
+    r = sample_resume()
+    good_jd = "Backend Engineer. Requirements: Python, FastAPI, PostgreSQL, Docker."
+    bad_jd = "Florist. Requirements: floral arrangements, retail sales, visual merchandising."
+    good_score, good_matched, _, _ = ats.match_score(r, good_jd)
+    bad_score, _, _, _ = ats.match_score(r, bad_jd)
+    assert "python" in good_matched
+    assert good_score > bad_score
+    assert good_score >= 70
+    assert bad_score < 50
 
 
 def test_hidden_bullets_are_excluded_from_scoring_text():
@@ -115,7 +196,8 @@ Figma, Design Systems, User Research, Prototyping
     assert "Figma" in r.skills
 
 
-def test_local_cover_letter_does_not_invent_missing_skills():
+def test_local_cover_letter_does_not_invent_missing_skills(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     r = sample_resume()
     jd = "Senior Backend Engineer at Northwind. Requires Python, FastAPI, Kubernetes and AWS."
     result = write_cover_letter(r, jd, DEFAULT_MODEL, api_key=None)
@@ -123,3 +205,67 @@ def test_local_cover_letter_does_not_invent_missing_skills():
     assert "Alex Rivera" in result.text
     assert "kubernetes" not in result.text.lower()
     assert "aws" not in result.text.lower()
+
+
+def test_latex_escape_handles_special_characters():
+    assert escape_latex("R&D 12% $5 #1 a_b") == r"R\&D 12\% \$5 \#1 a\_b"
+    assert escape_latex("Cut costs — fast") == "Cut costs --- fast"
+
+
+def test_latex_export_is_complete_and_hides_bullets():
+    r = sample_resume()
+    r.name = "José & Sons"
+    r.summary = "Cut costs 12% on R&D_infra $5k projects"
+    r.skills = ["C++", "C#", "Python"]
+    r.experience[0].company = "Acme_Corp #1"
+    r.experience[0].bullets.append("Secret hidden bullet")
+    r.experience[0].hidden_bullets = [0, 2]
+
+    tex = resume_to_latex(r)
+    assert tex.startswith("%---")
+    assert r"\documentclass[letterpaper,11pt]{article}" in tex
+    assert r"\begin{document}" in tex and r"\end{document}" in tex
+    assert r"José \& Sons" in tex
+    assert r"12\%" in tex
+    assert r"R\&D\_infra" in tex
+    assert r"\$5k" in tex
+    assert r"Acme\_Corp \#1" in tex
+    assert "C++" in tex and r"C\#" in tex
+    assert r"\section{Skills}" in tex and r"\section{Experience}" in tex
+    assert "State University" in tex
+    assert "Secret hidden bullet" not in tex
+    assert "Built REST APIs in Python serving internal tools" not in tex
+    assert "Helped with database migrations" in tex
+
+
+def test_api_score_with_pasted_jd():
+    res = client.post("/api/score", json={
+        "resume": sample_resume().model_dump(),
+        "job_description": PASTED_JD,
+    })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["match_score"] is not None
+    assert data["jd_title"] == "Senior Backend Engineer"
+    assert data["jd_seniority"] == "senior"
+    assert data["jd_years"] == 4
+    assert "kubernetes" in data["jd_required_skills"]
+    assert "terraform" in data["jd_preferred_skills"]
+    assert "aws" in data["missing_keywords"]
+    assert "python" in data["matched_keywords"]
+    assert len(data["match_breakdown"]) == 6
+
+
+def test_api_export_latex_endpoint():
+    res = client.post("/api/export-latex", json={"resume": sample_resume().model_dump()})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["filename"] == "alex-rivera-resume.tex"
+    assert r"\resumeSubheading" in data["tex"]
+    assert "Alex Rivera" in data["tex"]
+    assert data["warnings"] == []
+
+
+def test_api_export_latex_rejects_empty_resume():
+    res = client.post("/api/export-latex", json={"resume": Resume().model_dump()})
+    assert res.status_code == 422

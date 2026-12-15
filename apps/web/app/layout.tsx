@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     template: "%s · SmartCV",
   },
   description:
-    "Tailor your resume to a job with reviewable before-and-after edits, a real parser X-ray, and two clearly scoped scores. Free, watermark-free PDF export.",
+    "Tailor your resume to a job with reviewable before-and-after edits, an ATS job-description paste test, a real parser X-ray, and two clearly scoped scores. Free, watermark-free PDF and Overleaf-ready LaTeX export.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

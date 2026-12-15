@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, Eye, Gauge, Mail, PenLine, Settings2, Upload, Wand2 } from "lucide-react";
+import { ArrowLeft, Download, Eye, FileCode2, Gauge, Mail, PenLine, Settings2, Upload, Wand2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ResumeCanvas } from "@/components/ResumeCanvas";
 import { ContentPanel } from "@/components/builder/ContentPanel";
 import { CoverLetterPanel } from "@/components/builder/CoverLetterPanel";
 import { ImportPanel } from "@/components/builder/ImportPanel";
+import { OverleafPanel } from "@/components/builder/OverleafPanel";
 import { ScoresPanel } from "@/components/builder/ScoresPanel";
 import { SettingsPanel } from "@/components/builder/SettingsPanel";
 import { TailorPanel } from "@/components/builder/TailorPanel";
@@ -24,12 +25,13 @@ import {
   type CoverLetterResult,
   type Education,
   type Experience,
+  type LatexExport,
   type Resume,
   type TemplateId,
 } from "@/lib/types";
 
-type Tab = "content" | "tailor" | "scores" | "cover" | "import" | "settings";
-type Busy = "tailor" | "score" | "fetch" | "pdf" | "import" | "cover" | null;
+type Tab = "content" | "tailor" | "scores" | "cover" | "import" | "overleaf" | "settings";
+type Busy = "tailor" | "score" | "fetch" | "pdf" | "import" | "cover" | "latex" | null;
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "content", label: "Content", icon: PenLine },
@@ -37,6 +39,7 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "scores", label: "Scores", icon: Gauge },
   { id: "cover", label: "Cover", icon: Mail },
   { id: "import", label: "Import", icon: Upload },
+  { id: "overleaf", label: "Overleaf", icon: FileCode2 },
   { id: "settings", label: "Settings", icon: Settings2 },
 ];
 
@@ -58,6 +61,7 @@ export default function BuilderPage() {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState("");
   const [xray, setXray] = useState<{ text: string; pages: number } | null>(null);
+  const [latex, setLatex] = useState<LatexExport | null>(null);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
 
   const [groqKey, setGroqKey] = useState("");
@@ -262,6 +266,42 @@ export default function BuilderPage() {
     return () => window.clearTimeout(timer);
   }, [tab, runScore, apiOnline]);
 
+  const generateLatex = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setBusy("latex");
+      try {
+        const res = await api.exportLatex(resume);
+        setLatex(res);
+        if (!quiet) setError("");
+      } catch (e) {
+        if (!quiet) setError(errorMessage(e));
+      } finally {
+        if (!quiet) setBusy(null);
+      }
+    },
+    [resume],
+  );
+
+  // The Overleaf source regenerates quietly whenever the resume changes.
+  useEffect(() => {
+    if (tab !== "overleaf" || apiOnline === false) return;
+    const timer = window.setTimeout(() => {
+      void generateLatex(true);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [tab, generateLatex, apiOnline]);
+
+  function downloadLatex() {
+    if (!latex?.tex) return;
+    const blob = new Blob([latex.tex], { type: "text/x-tex;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = latex.filename || "smartcv-resume.tex";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function runTailor() {
     if (!jd.trim()) {
       setError("Paste a job description first — tailoring needs a target job.");
@@ -324,6 +364,7 @@ export default function BuilderPage() {
       setResume(filled);
       setDecided({});
       setResult(null);
+      setLatex(null);
       setImportWarnings(result.warnings);
       const roles = filled.experience.length;
       const education = filled.education.length;
@@ -445,6 +486,7 @@ export default function BuilderPage() {
     setDecided({});
     setResult(null);
     setCover(null);
+    setLatex(null);
     setImportNote("");
     setImportWarnings([]);
   }
@@ -454,6 +496,7 @@ export default function BuilderPage() {
     setDecided({});
     setResult(null);
     setCover(null);
+    setLatex(null);
     setImportNote("");
     setImportWarnings([]);
   }
@@ -474,7 +517,10 @@ export default function BuilderPage() {
             <button
               key={t.id}
               type="button"
-              onClick={() => setTemplate(t.id)}
+              onClick={() => {
+                setTemplate(t.id);
+                if (t.id === "latex") setTab("overleaf");
+              }}
               aria-pressed={template === t.id}
               className={`rounded-md px-2.5 py-1 text-[12px] font-semibold ${
                 template === t.id ? "bg-ink text-white" : "text-ink-soft hover:bg-paper-2"
@@ -603,7 +649,17 @@ export default function BuilderPage() {
                 matchBreakdown={result?.match_breakdown ?? []}
                 hasJd={Boolean(jd.trim())}
                 busy={busy === "score"}
-                onRecalculate={() => void runScore()}
+                jd={jd}
+                onJdChange={setJd}
+                onLoadSampleJd={() => setJd(SAMPLE_JD)}
+                onRunAts={() => void runScore()}
+                jdTitle={result?.jd_title ?? ""}
+                jdSeniority={result?.jd_seniority ?? ""}
+                jdYears={result?.jd_years ?? null}
+                jdRequired={result?.jd_required_skills ?? []}
+                jdPreferred={result?.jd_preferred_skills ?? []}
+                matched={result?.matched_keywords ?? []}
+                missing={result?.missing_keywords ?? []}
                 xray={xray}
                 onUploadPdf={uploadPdf}
                 parsingPdf={busy === "pdf"}
@@ -633,6 +689,18 @@ export default function BuilderPage() {
                 warnings={importWarnings}
                 onReview={() => setTab("content")}
                 apiOnline={apiOnline}
+              />
+            )}
+
+            {tab === "overleaf" && (
+              <OverleafPanel
+                tex={latex?.tex ?? ""}
+                filename={latex?.filename ?? "smartcv-resume.tex"}
+                busy={busy === "latex"}
+                warnings={latex?.warnings ?? []}
+                apiOnline={apiOnline}
+                onRefresh={() => void generateLatex(false)}
+                onDownload={downloadLatex}
               />
             )}
 

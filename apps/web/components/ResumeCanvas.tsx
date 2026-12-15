@@ -30,6 +30,7 @@ export function ResumeCanvas({ resume, template }: { resume: Resume; template: T
 
   if (template === "double") return <Double resume={resume} />;
   if (template === "timeline") return <Timeline resume={resume} />;
+  if (template === "latex") return <Latex resume={resume} />;
   return <Single resume={resume} />;
 }
 
@@ -223,6 +224,109 @@ function Double({ resume: r }: { resume: Resume }) {
           )}
         </div>
       </div>
+    </article>
+  );
+}
+
+function LatexHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="mb-2 mt-5 border-b border-neutral-400 pb-0.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-neutral-900">
+      {children}
+    </h2>
+  );
+}
+
+/** Mirrors the Overleaf .tex export: centered header, small-caps rules, "Company | Location". */
+function Latex({ resume: r }: { resume: Resume }) {
+  const contact = contactParts(r);
+  return (
+    <article
+      className="resume-doc min-h-[297mm] bg-white px-12 py-10 text-neutral-900"
+      style={{ fontFamily: "var(--font-serif)" }}
+    >
+      <header className="text-center">
+        <h1 className="text-[28px] font-bold uppercase leading-tight tracking-[0.04em]">
+          {r.name || "Your Name"}
+        </h1>
+        {r.title && <p className="mt-1 text-[12.5px] text-neutral-700">{r.title}</p>}
+        {contact.length > 0 && (
+          <p className="mt-1.5 text-[10.5px] text-neutral-700">{contact.join(" | ")}</p>
+        )}
+      </header>
+
+      {r.summary && (
+        <section>
+          <LatexHeading>Summary</LatexHeading>
+          <p className="text-[12.5px] leading-relaxed text-neutral-800">{r.summary}</p>
+        </section>
+      )}
+
+      {r.skills.length > 0 && (
+        <section>
+          <LatexHeading>Skills</LatexHeading>
+          <p className="text-[12.5px] leading-relaxed text-neutral-800">{r.skills.join(", ")}</p>
+        </section>
+      )}
+
+      {r.experience.length > 0 && (
+        <section>
+          <LatexHeading>Experience</LatexHeading>
+          {r.experience.map((e) => (
+            <div key={e.id} className="avoid-break mb-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[13px] font-bold leading-snug">{e.role || "Role"}</p>
+                {(e.start || e.end) && (
+                  <p className="shrink-0 whitespace-nowrap text-[11px]">
+                    {e.start}
+                    {e.start && e.end ? " – " : ""}
+                    {e.end}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-baseline justify-between gap-3 text-[12px] italic text-neutral-700">
+                <p>{e.company}</p>
+                {e.location && <p className="shrink-0">{e.location}</p>}
+              </div>
+              {visibleBullets(e).length > 0 && (
+                <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                  {visibleBullets(e).map((b, i) => (
+                    <li key={i} className="text-[12.5px] leading-snug text-neutral-800">
+                      {b}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {r.education.length > 0 && (
+        <section>
+          <LatexHeading>Education</LatexHeading>
+          {r.education.map((e) => (
+            <div key={e.id} className="avoid-break mb-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[13px] font-bold leading-snug">{e.school}</p>
+                {(e.start || e.end) && (
+                  <p className="shrink-0 whitespace-nowrap text-[11px]">
+                    {e.start}
+                    {e.start && e.end ? " – " : ""}
+                    {e.end}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-baseline justify-between gap-3 text-[12px] italic text-neutral-700">
+                <p>
+                  {e.degree}
+                  {e.field ? ` in ${e.field}` : ""}
+                </p>
+                {e.notes && <p className="shrink-0">{e.notes}</p>}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
     </article>
   );
 }
