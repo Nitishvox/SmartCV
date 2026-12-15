@@ -179,6 +179,20 @@ class LatexRequest(BaseModel):
     resume: Resume
 
 
+class PdfRequest(BaseModel):
+    """Resume + the browser's current design settings for a real PDF download."""
+    resume: Resume
+    layout: str = "single"  # single | sidebar | banner | timeline | latex
+    accent: str = "#0d5c4a"
+    soft: str = "#e7f0ec"
+    heading: str = "rule"  # rule | band | caps
+    font: str = "sans"  # serif | sans
+    density: str = "normal"  # compact | normal | relaxed
+    section_order: list[str] = Field(
+        default_factory=lambda: ["summary", "skills", "experience", "education"])
+    hidden_sections: list[str] = Field(default_factory=list)
+
+
 class LatexExportResult(BaseModel):
     tex: str = ""
     filename: str = "smartcv-resume.tex"

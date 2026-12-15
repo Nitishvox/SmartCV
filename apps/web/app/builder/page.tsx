@@ -9,6 +9,7 @@ import {
   FileCode2,
   Gauge,
   LayoutTemplate,
+  Loader2,
   Mail,
   MessagesSquare,
   PenLine,
@@ -17,7 +18,7 @@ import {
   Wand2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { ResumeCanvas } from "@/components/ResumeCanvas";
+import { ResumeCanvas, resolveCanvasStyle } from "@/components/ResumeCanvas";
 import { AIBuilderPanel } from "@/components/builder/AIBuilderPanel";
 import { CommandBar } from "@/components/builder/CommandBar";
 import { ContentPanel } from "@/components/builder/ContentPanel";
@@ -72,6 +73,7 @@ type Busy =
   | "score"
   | "fetch"
   | "pdf"
+  | "export"
   | "import"
   | "cover"
   | "latex"
@@ -95,6 +97,21 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Save a blob as a file. The link must be in the page for every browser. */
+function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.rel = "noopener";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Keep the URL alive for a moment so the download can start.
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
 export default function BuilderPage() {
   const [resume, setResume] = useState<Resume>(sampleResume);
   const [jd, setJd] = useState("");
@@ -116,6 +133,7 @@ export default function BuilderPage() {
   const [xray, setXray] = useState<{ text: string; pages: number } | null>(null);
   const [latex, setLatex] = useState<LatexExport | null>(null);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  const [exportNote, setExportNote] = useState("");
 
   const [groqKey, setGroqKey] = useState("");
   const [model, setModel] = useState(DEFAULT_MODEL);
@@ -503,12 +521,43 @@ export default function BuilderPage() {
   function downloadLatex() {
     if (!latex?.tex) return;
     const blob = new Blob([latex.tex], { type: "text/x-tex;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = latex.filename || "smartcv-resume.tex";
-    a.click();
-    URL.revokeObjectURL(url);
+    saveBlob(blob, latex.filename || "smartcv-resume.tex");
+  }
+
+  async function downloadPdf() {
+    setExportNote("");
+    setError("");
+    if (apiOnline === false) {
+      setError(
+        'PDF download needs the API server. The print window is opening instead — pick "Save as PDF" as the destination.',
+      );
+      window.print();
+      return;
+    }
+    setBusy("export");
+    try {
+      const style = resolveCanvasStyle(template, design);
+      const { blob, filename } = await api.exportPdf({
+        resume,
+        layout: style.spec.layout,
+        accent: style.accent,
+        soft: style.soft,
+        heading: style.heading,
+        font: style.font,
+        density: style.design.density,
+        section_order: style.design.sectionOrder,
+        hidden_sections: style.design.hiddenSections,
+      });
+      saveBlob(blob, filename);
+      setExportNote(`Saved ${filename} as an A4 PDF. Check your Downloads folder.`);
+    } catch (e) {
+      setError(
+        `The PDF file could not be built (${errorMessage(e)}). The print window is opening instead — pick "Save as PDF" as the destination.`,
+      );
+      window.print();
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function runTailor() {
@@ -653,12 +702,7 @@ export default function BuilderPage() {
   function downloadCover() {
     if (!cover?.text) return;
     const blob = new Blob([cover.text], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "cover-letter.txt";
-    a.click();
-    URL.revokeObjectURL(url);
+    saveBlob(blob, "cover-letter.txt");
   }
 
   function acceptSuggestion(s: BulletSuggestion) {
@@ -739,7 +783,7 @@ export default function BuilderPage() {
             ? "Checking API…"
             : apiOnline
               ? "API connected"
-              : "API offline — editing and PDF still work"}
+              : "API offline — editing and print still work"}
         </span>
         <button
           type="button"
@@ -750,10 +794,13 @@ export default function BuilderPage() {
         </button>
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={() => void downloadPdf()}
+          disabled={busy === "export"}
           className="btn btn-primary px-4 py-2 text-[13px]"
+          title="Download a real A4 PDF file"
         >
-          <Download size={15} /> Download PDF
+          {busy === "export" ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+          {busy === "export" ? "Building PDF…" : "Download PDF"}
         </button>
       </header>
 
@@ -814,7 +861,16 @@ export default function BuilderPage() {
             <p className="mx-3 mt-2 shrink-0 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-[11.5px] leading-snug text-warn">
               Python API offline at localhost:8000. Start it with{" "}
               <code className="font-mono">uvicorn app.main:app --port 8000</code> in{" "}
-              <code className="font-mono">services/api</code>. Editing and PDF export still work.
+              <code className="font-mono">services/api</code>. Editing and print export still work.
+            </p>
+          )}
+
+          {exportNote && (
+            <p
+              role="status"
+              className="mx-3 mt-2 shrink-0 rounded-lg border border-accent-line bg-accent-soft px-3 py-2 text-[12px] leading-snug text-accent"
+            >
+              {exportNote}
             </p>
           )}
 

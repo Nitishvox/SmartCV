@@ -1,13 +1,14 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.models import AIBuilderMessage, DEFAULT_MODEL, DesignState, Education, Experience, Resume
+from app.models import AIBuilderMessage, DEFAULT_MODEL, DesignState, Education, Experience, PdfRequest, Resume
 from app.services import ats, safety
 from app.services.ai_builder import chat_with_builder
 from app.services.ai_command import _sanitize, _with_mechanical, run_command
 from app.services.cover_letter import write_cover_letter
 from app.services.import_parser import parse_resume_text
 from app.services.latex_export import escape_latex, resume_to_latex
+from app.services.pdf_export import resume_to_pdf
 
 client = TestClient(app)
 
@@ -270,6 +271,36 @@ def test_api_export_latex_endpoint():
 
 def test_api_export_latex_rejects_empty_resume():
     res = client.post("/api/export-latex", json={"resume": Resume().model_dump()})
+    assert res.status_code == 422
+
+
+def test_api_export_pdf_returns_a_real_pdf_file():
+    res = client.post("/api/export-pdf", json={
+        "resume": sample_resume().model_dump(),
+        "layout": "single",
+        "accent": "#1e3a8a",
+        "heading": "rule",
+        "font": "sans",
+        "density": "normal",
+    })
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+    assert 'filename="alex-rivera-resume.pdf"' in res.headers["content-disposition"]
+    assert res.content.startswith(b"%PDF-")
+    assert len(res.content) > 1000
+
+
+def test_export_pdf_all_layouts_and_headings():
+    for layout in ("single", "sidebar", "banner", "timeline", "latex"):
+        for heading in ("rule", "band", "caps"):
+            req = PdfRequest(resume=sample_resume(), layout=layout, heading=heading,
+                             accent="#7f1d1d", font="serif", density="compact")
+            data = resume_to_pdf(sample_resume(), req)
+            assert data.startswith(b"%PDF-")
+
+
+def test_api_export_pdf_rejects_empty_resume():
+    res = client.post("/api/export-pdf", json={"resume": Resume().model_dump()})
     assert res.status_code == 422
 
 

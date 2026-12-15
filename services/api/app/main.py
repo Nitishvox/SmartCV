@@ -35,6 +35,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # The browser reads the file name of the PDF download from this header.
+    expose_headers=["Content-Disposition"],
 )
 
 app.include_router(agent.router, prefix="/api")

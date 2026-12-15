@@ -6,13 +6,13 @@ import socket
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 from pypdf import PdfReader
 
 from ..models import (
     AIBuilderRequest, AIBuilderResult, AICommandRequest, AICommandResult,
     AgentResult, CoverLetterRequest, CoverLetterResult, ImportResult,
-    ImportTextRequest, LatexExportResult, LatexRequest, ScoreRequest,
+    ImportTextRequest, LatexExportResult, LatexRequest, PdfRequest, ScoreRequest,
     TailorRequest, UrlRequest, Resume,
 )
 from ..services import ats
@@ -21,6 +21,7 @@ from ..services.ai_builder import chat_with_builder
 from ..services.ai_command import run_command
 from ..services.cover_letter import write_cover_letter
 from ..services.latex_export import export_filename, resume_to_latex
+from ..services.pdf_export import export_pdf_filename, resume_to_pdf
 
 router = APIRouter(tags=["agent"])
 
@@ -107,6 +108,23 @@ def export_latex(req: LatexRequest):
     if not r.skills:
         warnings.append("No skills yet — the Skills section is empty.")
     return LatexExportResult(tex=tex, filename=export_filename(r), warnings=warnings)
+
+
+@router.post("/export-pdf")
+def export_pdf(req: PdfRequest):
+    """Return a real A4 .pdf file the browser saves as a download."""
+    r = req.resume
+    if not (r.name.strip() or r.skills or r.experience or r.education or r.summary.strip()):
+        raise HTTPException(422, "Add your name, skills or a role before downloading a PDF.")
+    try:
+        data = resume_to_pdf(r, req)
+    except Exception as exc:  # never return a broken file
+        raise HTTPException(500, f"Could not build the PDF file: {exc}") from exc
+    return Response(
+        content=data,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{export_pdf_filename(r)}"'},
+    )
 
 
 @router.post("/cover-letter", response_model=CoverLetterResult)

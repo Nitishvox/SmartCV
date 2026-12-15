@@ -25,6 +25,18 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface PdfPayload {
+  resume: Resume;
+  layout: string;
+  accent: string;
+  soft: string;
+  heading: string;
+  font: string;
+  density: string;
+  section_order: string[];
+  hidden_sections: string[];
+}
+
 export const api = {
   tailor: (resume: Resume, jd: string, model: string, key?: string) =>
     post<AgentResult>("/api/tailor", {
@@ -48,6 +60,22 @@ export const api = {
   fetchJd: (url: string) => post<{ text: string }>("/api/fetch-jd", { url }),
 
   exportLatex: (resume: Resume) => post<LatexExport>("/api/export-latex", { resume }),
+
+  /** Build a real A4 .pdf file on the server and return it as a blob. */
+  exportPdf: async (payload: PdfPayload): Promise<{ blob: Blob; filename: string }> => {
+    const res = await fetch(`${BASE}/api/export-pdf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => null)) as { detail?: string } | null;
+      throw new Error(detail?.detail ?? `Request failed (${res.status})`);
+    }
+    const disposition = res.headers.get("Content-Disposition") ?? "";
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    return { blob: await res.blob(), filename: match?.[1] ?? "smartcv-resume.pdf" };
+  },
 
   aiBuilder: (resume: Resume, jd: string, messages: AIBuilderMessage[], model: string, key?: string) =>
     post<AIBuilderResult>("/api/ai-builder", {

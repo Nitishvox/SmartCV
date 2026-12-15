@@ -167,6 +167,7 @@ cd apps/web && npm run typecheck && npm run build
 | `POST` | `/api/tailor` | Run the tailoring pipeline |
 | `POST` | `/api/score` | Format Score + optional Job Match Score (JD profile included) |
 | `POST` | `/api/export-latex` | Overleaf-ready `.tex` file built from the resume |
+| `POST` | `/api/export-pdf` | Real A4 `.pdf` download built from the resume + design settings |
 | `POST` | `/api/ai-builder` | AI Builder chat: questions, links prompt and draft descriptions |
 | `POST` | `/api/ai-command` | One command → reviewable edits (summary, skills, bullets, order, style) |
 | `POST` | `/api/cover-letter` | Grounded cover letter draft |
