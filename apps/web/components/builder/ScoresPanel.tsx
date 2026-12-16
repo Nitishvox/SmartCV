@@ -1,6 +1,6 @@
 "use client";
 
-import { FileSearch, FlaskConical, Loader2, Sparkles } from "lucide-react";
+import { FileSearch, FlaskConical, Loader2, Wand2 } from "lucide-react";
 import { ScorePanel } from "@/components/ScorePanel";
 import type { ScoreBreakdown } from "@/lib/types";
 
@@ -117,7 +117,7 @@ export function ScoresPanel({
           disabled={busy || !jd.trim()}
           className={`btn btn-primary mt-2 w-full py-2.5 text-[13px] ${jd.trim() && !busy ? "btn-ready" : ""}`}
         >
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />}
           {busy ? "Checking your resume…" : "Test ATS match"}
         </button>
         {!hasJd && (

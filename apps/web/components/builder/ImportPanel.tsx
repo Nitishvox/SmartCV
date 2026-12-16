@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Check, FileText, Loader2, ShieldAlert, Sparkles, Upload, X } from "lucide-react";
+import { ArrowRight, Check, FileText, Loader2, ShieldAlert, Upload, Wand2, X } from "lucide-react";
 
 export function ImportPanel({
   busy,
@@ -166,7 +166,7 @@ export function ImportPanel({
         disabled={busy || !text.trim()}
         className="btn btn-primary w-full py-3 text-[13.5px]"
       >
-        {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />}
         {busy ? "Reading your resume…" : "Import into builder"}
       </button>
     </div>

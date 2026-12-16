@@ -1,15 +1,18 @@
 "use client";
 
-import { Check, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, EyeOff, Loader2, Minimize2, Wand2, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { AICommandAction, AICommandResult } from "@/lib/types";
 
-const CHIPS = [
-  "Fill my page",
-  "Write my summary",
-  "Add skills I already use",
-  "Make it one page",
-  "Move education up",
-  "Hide summary",
+type Chip = { label: string; kind: "ai" | "action"; icon: LucideIcon };
+
+const CHIPS: Chip[] = [
+  { label: "Fill my page", kind: "ai", icon: Wand2 },
+  { label: "Write my summary", kind: "ai", icon: Wand2 },
+  { label: "Add skills I already use", kind: "ai", icon: Wand2 },
+  { label: "Make it one page", kind: "action", icon: Minimize2 },
+  { label: "Move education up", kind: "action", icon: ArrowUp },
+  { label: "Hide summary", kind: "action", icon: EyeOff },
 ];
 
 function preview(action: AICommandAction): string {
@@ -55,11 +58,12 @@ export function CommandBar({
   onDismiss: () => void;
 }) {
   const pending = result ? result.actions.filter((_, i) => !applied.includes(i)) : [];
+  const hasInput = Boolean(command.trim());
 
   return (
     <div className="shrink-0 border-b border-line bg-paper-2/70 px-3 py-2">
-      <div className="flex items-center gap-1.5">
-        <Sparkles size={14} className="shrink-0 text-accent" />
+      <div className="flex items-center gap-2">
+        <Wand2 size={14} className="shrink-0 text-accent" aria-hidden />
         <input
           className="field-input h-8 flex-1 py-1 text-[12.5px]"
           value={command}
@@ -76,25 +80,32 @@ export function CommandBar({
         <button
           type="button"
           onClick={onRun}
-          disabled={busy || !command.trim()}
-          className="btn btn-primary shrink-0 px-3 py-1.5 text-[12px]"
+          disabled={busy || !hasInput}
+          aria-busy={busy}
+          className={`btn shrink-0 gap-1.5 px-3.5 py-1.5 text-[12px] ${
+            busy || hasInput ? "btn-primary" : "btn-ghost"
+          }`}
+          title={hasInput ? undefined : "Type a command first"}
         >
-          {busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+          {busy ? <Loader2 size={13} className="animate-spin" /> : <ArrowRight size={13} />}
           {busy ? "Working…" : "Run"}
         </button>
       </div>
 
-      <div className="mt-1.5 flex flex-wrap gap-1">
-        {CHIPS.map((chip) => (
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {CHIPS.map(({ label, kind, icon: Icon }) => (
           <button
-            key={chip}
+            key={label}
             type="button"
-            onClick={() => onCommandChange(chip)}
+            onClick={() => onCommandChange(label)}
             disabled={busy}
-            className="chip inline-flex items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-[10.5px] font-medium text-ink-soft disabled:opacity-50"
+            className={`chip inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[10.5px] font-medium disabled:opacity-50 ${
+              kind === "ai" ? "chip-ai" : "border-line bg-white text-ink-soft"
+            }`}
+            title={kind === "ai" ? "AI command" : "Instant edit"}
           >
-            <Sparkles size={10} className="shrink-0 text-accent" />
-            {chip}
+            <Icon size={11} className="shrink-0" aria-hidden />
+            {label}
           </button>
         ))}
       </div>

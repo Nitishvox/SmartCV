@@ -215,27 +215,60 @@ label.field-label:has(+ .field-input:focus) {
 }
 
 .chip {
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease-out;
 }
 
 .chip:hover:not(:disabled) {
+  border-color: #cfc8b8;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  box-shadow: 0 2px 6px -2px rgb(27 26 22 / 0.18);
+  transform: translateY(-1px);
+}
+
+.chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* AI-generation chips get the accent treatment. Direct commands stay neutral. */
+.chip-ai {
   border-color: var(--color-accent-line);
   background: var(--color-accent-soft);
   color: var(--color-accent);
-  box-shadow: 0 2px 8px -2px rgb(13 92 74 / 0.28);
 }
 
+.chip-ai:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  box-shadow: 0 3px 10px -3px rgb(13 92 74 / 0.35);
+}
+
+/* Segmented tab control with a sliding active pill */
 .tab {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  border-radius: 8px;
-  padding: 5px 8px;
+  gap: 6px;
+  border-radius: 9px;
+  padding: 6px 10px;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
   color: var(--color-ink-soft);
   white-space: nowrap;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.tab svg {
+  color: #8a857a;
+  transition: color 0.16s ease;
 }
 
 .tab:hover {
@@ -243,9 +276,28 @@ label.field-label:has(+ .field-input:focus) {
   color: var(--color-ink);
 }
 
+.tab:hover svg {
+  color: var(--color-ink);
+}
+
 .tab[aria-selected="true"] {
-  background: var(--color-ink);
   color: #fff;
+}
+
+.tab[aria-selected="true"] svg {
+  color: var(--color-accent-line);
+}
+
+.tab-indicator {
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 0;
+  border-radius: 9px;
+  background: var(--color-ink);
+  box-shadow: 0 1px 2px rgb(27 26 22 / 0.12), 0 6px 14px -8px rgb(27 26 22 / 0.5);
+  pointer-events: none;
+  transition: left 0.2s ease-out, width 0.2s ease-out;
 }
 }
 
@@ -386,11 +438,13 @@ label.field-label:has(+ .field-input:focus) {
   .btn,
   .chip,
   .field-input,
-  .tab {
+  .tab,
+  .tab-indicator {
     transition: none;
   }
   .btn:hover:not(:disabled),
-  .card-hover:hover {
+  .card-hover:hover,
+  .chip:hover:not(:disabled) {
     transform: none;
   }
 }

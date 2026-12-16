@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ShieldAlert, Sparkles, X } from "lucide-react";
+import { Check, ShieldAlert, Wand2, X } from "lucide-react";
 import type { BulletSuggestion } from "@/lib/types";
 
 /** Inline Before → After diff. AI edits are reviewed per bullet, never blind-applied. */
@@ -17,7 +17,7 @@ export function SuggestionCard({
   return (
     <div className={`rounded-xl border p-3 ${flagged ? "border-warn-line bg-warn-soft" : "border-accent-line bg-accent-soft/60"}`}>
       <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide">
-        <Sparkles size={12} className={flagged ? "text-warn" : "text-accent"} />
+        <Wand2 size={12} className={flagged ? "text-warn" : "text-accent"} />
         <span className={flagged ? "text-warn" : "text-accent"}>AI suggestion</span>
         {flagged && (
           <span className="ml-auto flex items-center gap-1 rounded-full bg-white/70 px-2 py-0.5 text-[9.5px] text-warn">

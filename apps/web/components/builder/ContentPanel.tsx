@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, Briefcase, Check, Eye, EyeOff, FolderKanban, GraduationCap, LayoutList, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Award, Briefcase, Check, Eye, EyeOff, FolderKanban, GraduationCap, LayoutList, Loader2, Plus, Trash2, Wand2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { SuggestionCard } from "@/components/SuggestionCard";
@@ -396,7 +396,7 @@ export function ContentPanel({
                             {improvingBullet === `${ei}:${bi}` ? (
                               <Loader2 size={14} className="animate-spin" />
                             ) : (
-                              <Sparkles size={14} />
+                              <Wand2 size={14} />
                             )}
                           </button>
                         )}
@@ -618,7 +618,7 @@ export function ContentPanel({
                             {improvingProjectBullet === `${pi}:${bi}` ? (
                               <Loader2 size={14} className="animate-spin" />
                             ) : (
-                              <Sparkles size={14} />
+                              <Wand2 size={14} />
                             )}
                           </button>
                         )}
