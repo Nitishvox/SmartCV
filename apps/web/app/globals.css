@@ -263,7 +263,7 @@ label.field-label:has(+ .field-input:focus) {
   line-height: 1;
   color: #4a4842;
   white-space: nowrap;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .tab svg {
@@ -281,7 +281,10 @@ label.field-label:has(+ .field-input:focus) {
 }
 
 .tab[aria-selected="true"] {
+  background: var(--color-ink);
   color: #fff;
+  box-shadow: 0 1px 2px rgb(27 26 22 / 0.12), 0 6px 14px -8px rgb(27 26 22 / 0.5);
+  animation: tab-pill-in 0.16s ease-out;
 }
 
 .tab[aria-selected="true"] svg {
@@ -300,19 +303,6 @@ label.field-label:has(+ .field-input:focus) {
 .tab[aria-selected="true"] .tab-badge {
   background: #fff;
   color: var(--color-ink);
-}
-
-.tab-indicator {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 0;
-  border-radius: 10px;
-  background: var(--color-ink);
-  box-shadow: 0 1px 2px rgb(27 26 22 / 0.12), 0 6px 14px -8px rgb(27 26 22 / 0.5);
-  pointer-events: none;
-  transition: left 0.2s ease-out, width 0.2s ease-out;
-  animation: tab-pill-in 0.16s ease-out;
 }
 
 @keyframes tab-pill-in {
@@ -458,15 +448,14 @@ label.field-label:has(+ .field-input:focus) {
   .count-pop,
   .flash-in,
   .btn-ready,
-  .tab-indicator {
+  .tab {
     animation: none;
   }
   .card,
   .btn,
   .chip,
   .field-input,
-  .tab,
-  .tab-indicator {
+  .tab {
     transition: none;
   }
   .btn:hover:not(:disabled),
