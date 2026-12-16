@@ -91,8 +91,9 @@ export function CommandBar({
             type="button"
             onClick={() => onCommandChange(chip)}
             disabled={busy}
-            className="rounded-full border border-line bg-white px-2 py-0.5 text-[10.5px] font-medium text-ink-soft hover:bg-paper disabled:opacity-50"
+            className="chip inline-flex items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-[10.5px] font-medium text-ink-soft disabled:opacity-50"
           >
+            <Sparkles size={10} className="shrink-0 text-accent" />
             {chip}
           </button>
         ))}

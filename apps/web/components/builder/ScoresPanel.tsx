@@ -115,7 +115,7 @@ export function ScoresPanel({
           type="button"
           onClick={onRunAts}
           disabled={busy || !jd.trim()}
-          className="btn btn-primary mt-2 w-full py-2.5 text-[13px]"
+          className={`btn btn-primary mt-2 w-full py-2.5 text-[13px] ${jd.trim() && !busy ? "btn-ready" : ""}`}
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
           {busy ? "Checking your resume…" : "Test ATS match"}

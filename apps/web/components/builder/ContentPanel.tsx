@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Eye, EyeOff, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Award, Briefcase, Check, Eye, EyeOff, FolderKanban, GraduationCap, LayoutList, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { SuggestionCard } from "@/components/SuggestionCard";
 import type {
@@ -40,6 +41,17 @@ function formatSaved(ts: number, now: number): string {
   const m = Math.round(s / 60);
   if (m < 60) return `${m}m ago`;
   return "earlier";
+}
+
+function EmptyState({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-line bg-paper px-3 py-2.5 text-[12px] text-ink-soft">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-white text-accent">
+        <Icon size={14} />
+      </span>
+      <span>{children}</span>
+    </div>
+  );
 }
 
 export function ContentPanel({
@@ -154,7 +166,9 @@ export function ContentPanel({
   return (
     <div className="space-y-7">
       <p className="flex items-center gap-1.5 text-[11px] text-ink-soft">
-        <Check size={12} className="text-accent" />
+        <span key={savedAt ?? 0} className="autosave-pop">
+          <Check size={12} className="text-accent" />
+        </span>
         Saved locally · {savedAt ? formatSaved(savedAt, now) : "just now"}
       </p>
 
@@ -294,9 +308,7 @@ export function ContentPanel({
         }
       >
         {resume.experience.length === 0 && (
-          <p className="rounded-lg border border-dashed border-line bg-paper p-3 text-[12px] text-ink-soft">
-            No roles yet. Add one, or import a resume.
-          </p>
+          <EmptyState icon={Briefcase}>No roles yet. Add one, or import a resume.</EmptyState>
         )}
 
         {resume.experience.map((exp, ei) => {
@@ -458,9 +470,7 @@ export function ContentPanel({
         }
       >
         {resume.education.length === 0 && (
-          <p className="rounded-lg border border-dashed border-line bg-paper p-3 text-[12px] text-ink-soft">
-            No education entries yet.
-          </p>
+          <EmptyState icon={GraduationCap}>No education entries yet.</EmptyState>
         )}
 
         {resume.education.map((edu) => (
@@ -534,9 +544,7 @@ export function ContentPanel({
         }
       >
         {resume.projects.length === 0 && (
-          <p className="rounded-lg border border-dashed border-line bg-paper p-3 text-[12px] text-ink-soft">
-            No projects yet. Add one to show what you built.
-          </p>
+          <EmptyState icon={FolderKanban}>No projects yet. Add one to show what you built.</EmptyState>
         )}
 
         {resume.projects.map((proj, pi) => {
@@ -675,9 +683,7 @@ export function ContentPanel({
         }
       >
         {resume.certifications.length === 0 && (
-          <p className="rounded-lg border border-dashed border-line bg-paper p-3 text-[12px] text-ink-soft">
-            No certifications yet.
-          </p>
+          <EmptyState icon={Award}>No certifications yet.</EmptyState>
         )}
 
         {resume.certifications.map((cert) => (
@@ -767,9 +773,9 @@ export function ContentPanel({
         }
       >
         {resume.customSections.length === 0 && (
-          <p className="rounded-lg border border-dashed border-line bg-paper p-3 text-[12px] text-ink-soft">
+          <EmptyState icon={LayoutList}>
             Create your own section (e.g. Volunteer work, Publications, Languages).
-          </p>
+          </EmptyState>
         )}
 
         {resume.customSections.map((sec) => (

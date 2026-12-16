@@ -1079,7 +1079,7 @@ export default function BuilderPage() {
           <div
             role="tablist"
             aria-label="Builder sections"
-            className="flex shrink-0 flex-wrap gap-1 border-b border-line px-3 py-2"
+            className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line px-3 py-2"
           >
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
@@ -1088,7 +1088,7 @@ export default function BuilderPage() {
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className="tab"
+                className="tab shrink-0"
               >
                 <Icon size={14} /> {label}
                 {id === "tailor" && pendingCount > 0 && (

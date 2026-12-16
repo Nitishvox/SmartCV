@@ -8,6 +8,7 @@ import {
   LayoutTemplate,
   Mail,
   MessagesSquare,
+  Plus,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -83,62 +84,105 @@ const FEATURES = [
 
 type ThumbKind = "single" | "sidebar" | "banner" | "latex";
 
-const TEMPLATE_CARDS: { kind: ThumbKind; name: string; note: string; blurb: string }[] = [
+const TEMPLATE_CARDS: {
+  kind: ThumbKind;
+  name: string;
+  note: string;
+  blurb: string;
+  accent: string;
+  soft: string;
+}[] = [
   {
     kind: "single",
     name: "Single Column",
     note: "ATS-safe default",
     blurb: "One reading order, full-width sections, maximum content density. Five colour palettes and three heading styles.",
+    accent: "#0d5c4a",
+    soft: "#e7f0ec",
   },
   {
     kind: "sidebar",
     name: "Sidebar",
     note: "Two-column layout",
     blurb: "Experience in the main column, skills and education in a quiet side panel. Move sections between the columns by reordering.",
+    accent: "#1e3a8a",
+    soft: "#e8edf9",
   },
   {
     kind: "banner",
     name: "Header Banner",
     note: "Colour band header",
     blurb: "A strong colour band at the top with your name, role and contact line. The accent colour is yours to change.",
+    accent: "#92400e",
+    soft: "#faf0e4",
   },
   {
     kind: "latex",
     name: "Overleaf / LaTeX",
     note: "Compile in Overleaf",
     blurb: "Centered classic LaTeX header. Download the matching .tex and compile it on Overleaf with pdfLaTeX.",
+    accent: "#7f1d1d",
+    soft: "#f8e8e8",
   },
 ];
 
-function TemplateThumb({ kind }: { kind: ThumbKind }) {
+const FEATURE_TONES = [
+  "bg-accent-soft text-accent",
+  "bg-paper-2 text-ink",
+  "bg-warn-soft text-warn",
+  "bg-accent-soft text-accent-strong",
+  "bg-paper-2 text-accent",
+  "bg-warn-soft text-warn",
+  "bg-accent-soft text-accent",
+];
+
+function TemplateThumb({ kind, accent, soft }: { kind: ThumbKind; accent: string; soft: string }) {
   return (
-    <div className="mb-4 aspect-[4/3] overflow-hidden rounded-lg border border-line bg-paper p-3">
+    <div
+      className="mb-4 aspect-[4/3] overflow-hidden rounded-lg border border-line p-3"
+      style={{ background: soft }}
+    >
       <div className="h-full rounded-sm bg-white p-3 shadow-sm">
         {kind === "banner" ? (
-          <div className="-m-3 mb-2 h-8 bg-accent" />
+          <div className="-m-3 mb-2 h-8" style={{ background: accent }} />
         ) : (
           <>
-            <div className={`h-2 w-1/2 rounded bg-ink/80 ${kind === "latex" ? "mx-auto" : ""}`} />
+            <div
+              className={`h-2 w-1/2 rounded ${kind === "latex" ? "mx-auto" : ""}`}
+              style={{ background: accent }}
+            />
             <div className={`mt-1 h-1 w-1/3 rounded bg-line ${kind === "latex" ? "mx-auto" : ""}`} />
           </>
         )}
         {kind === "single" && (
           <div className="mt-3 space-y-1.5">
             {[90, 100, 80, 95, 70, 88].map((w, i) => (
-              <div key={i} className="h-1 rounded bg-line" style={{ width: `${w}%` }} />
+              <div
+                key={i}
+                className="h-1 rounded bg-line"
+                style={{ width: `${w}%`, background: i === 0 ? accent : undefined }}
+              />
             ))}
           </div>
         )}
         {kind === "sidebar" && (
           <div className="mt-3 grid grid-cols-[1fr_2fr] gap-2">
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 rounded-sm p-1" style={{ background: soft }}>
               {[70, 90, 60, 80].map((w, i) => (
-                <div key={i} className="h-1 rounded bg-line" style={{ width: `${w}%` }} />
+                <div
+                  key={i}
+                  className="h-1 rounded bg-line"
+                  style={{ width: `${w}%`, background: i === 0 ? accent : undefined }}
+                />
               ))}
             </div>
             <div className="space-y-1.5">
               {[100, 85, 95, 70, 90].map((w, i) => (
-                <div key={i} className="h-1 rounded bg-line" style={{ width: `${w}%` }} />
+                <div
+                  key={i}
+                  className="h-1 rounded bg-line"
+                  style={{ width: `${w}%` }}
+                />
               ))}
             </div>
           </div>
@@ -146,7 +190,11 @@ function TemplateThumb({ kind }: { kind: ThumbKind }) {
         {kind === "banner" && (
           <div className="space-y-1.5">
             {[100, 85, 95, 70, 90, 80].map((w, i) => (
-              <div key={i} className="h-1 rounded bg-line" style={{ width: `${w}%` }} />
+              <div
+                key={i}
+                className="h-1 rounded bg-line"
+                style={{ width: `${w}%`, background: i === 0 ? accent : undefined }}
+              />
             ))}
           </div>
         )}
@@ -154,7 +202,7 @@ function TemplateThumb({ kind }: { kind: ThumbKind }) {
           <div className="mt-2 space-y-1.5">
             <div className="mx-auto h-1 w-1/4 rounded bg-line" />
             <div className="mx-auto h-1 w-1/3 rounded bg-line" />
-            <div className="mt-2 h-1 w-full rounded bg-accent" />
+            <div className="mt-2 h-1 w-full rounded" style={{ background: accent }} />
             {[100, 90, 96, 84].map((w, i) => (
               <div key={i} className="h-1 rounded bg-line" style={{ width: `${w}%` }} />
             ))}
@@ -207,8 +255,8 @@ export default function Home() {
 
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-12 lg:grid-cols-[1.05fr_0.95fr] lg:pt-16">
         <Reveal>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">
-            Open source · MIT · No account needed
+          <p className="inline-flex">
+            <span className="badge badge-accent">Open source · MIT · No account needed</span>
           </p>
           <h1 className="mt-4 font-serif text-[42px] font-semibold leading-[1.04] tracking-tight sm:text-[54px]">
             A resume that fits the job — without invented claims.
@@ -226,7 +274,7 @@ export default function Home() {
               <Upload size={15} /> Import a resume
             </Link>
           </div>
-          <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-ink-soft">
+          <ul className="mt-9 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-ink-soft">
             {["Free PDF export", "Your data stays in your browser", "Works without an API key"].map((item) => (
               <li key={item} className="flex items-center gap-1.5">
                 <Check size={14} className="text-accent" />
@@ -236,17 +284,17 @@ export default function Home() {
           </ul>
         </Reveal>
 
-        <Reveal delay={120} className="relative pb-6">
-          <div className="desk rounded-2xl p-4 sm:p-6">
+        <Reveal delay={120} className="relative pb-12">
+          <div className="desk hero-float rounded-2xl p-4 sm:p-6">
             <div className="paper-sheet mx-auto max-h-[520px] overflow-hidden rounded-sm">
               <ResumeCanvas resume={SAMPLE_RESUME} template={DEFAULT_TEMPLATE_ID} />
             </div>
           </div>
-          <div className="absolute -bottom-1 left-4 right-4 rounded-xl border border-line bg-white p-3 shadow-lg sm:left-8 sm:right-8">
+          <div className="absolute bottom-0 left-4 right-4 rounded-xl border border-line bg-white p-3 shadow-lg sm:left-8 sm:right-8">
             <div className="flex items-center gap-2">
               <ShieldCheck size={16} className="text-accent" />
               <p className="text-[12px] font-semibold">Safety net on</p>
-              <span className="ml-auto rounded-full bg-accent-soft px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-accent">
+              <span className="badge badge-accent ml-auto text-[9.5px]">
                 No invented metrics
               </span>
             </div>
@@ -272,11 +320,17 @@ export default function Home() {
             </p>
           </Reveal>
 
-          <div className="mt-8 grid gap-5 md:grid-cols-2">
-            <Reveal className="card p-6">
+          <div className="relative mt-8 grid gap-5 md:grid-cols-2">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-line bg-white p-2 shadow-md md:grid"
+            >
+              <Plus size={16} className="text-accent" />
+            </span>
+            <Reveal className="card card-hover p-6">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-serif text-[22px] font-semibold">Format Score</h3>
-                <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-accent">
+                <span className="badge badge-accent">
                   Always shown
                 </span>
               </div>
@@ -301,10 +355,10 @@ export default function Home() {
               </dl>
             </Reveal>
 
-            <Reveal delay={100} className="card p-6">
+            <Reveal delay={100} className="card card-hover p-6">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-serif text-[22px] font-semibold">Job Match Score</h3>
-                <span className="rounded-full bg-paper-2 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink-soft">
+                <span className="badge badge-muted">
                   Only with a JD
                 </span>
               </div>
@@ -344,12 +398,12 @@ export default function Home() {
         </Reveal>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((step, i) => (
-            <Reveal key={step.title} delay={i * 70} className="card p-5">
+            <Reveal key={step.title} delay={i * 70} className="card card-hover group p-5">
               <div className="flex items-center justify-between">
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-ink text-white">
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-ink text-white transition-transform duration-200 group-hover:scale-110">
                   <step.icon size={17} />
                 </span>
-                <span className="font-serif text-[26px] font-semibold text-line">0{i + 1}</span>
+                <span className="font-serif text-[26px] font-semibold text-accent/35">0{i + 1}</span>
               </div>
               <h3 className="mt-4 text-[14px] font-bold">{step.title}</h3>
               <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-soft">{step.body}</p>
@@ -368,8 +422,8 @@ export default function Home() {
           </Reveal>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((feature, i) => (
-              <Reveal key={feature.title} delay={i * 60} className="card p-5">
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-accent-soft text-accent">
+              <Reveal key={feature.title} delay={i * 60} className="card card-hover group p-5">
+                <span className={`grid h-9 w-9 place-items-center rounded-lg ${FEATURE_TONES[i % FEATURE_TONES.length]} transition-transform duration-200 group-hover:scale-110`}>
                   <feature.icon size={17} />
                 </span>
                 <h3 className="mt-4 text-[14px] font-bold">{feature.title}</h3>
@@ -397,8 +451,8 @@ export default function Home() {
         </Reveal>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {TEMPLATE_CARDS.map((t, i) => (
-            <Reveal key={t.kind} delay={i * 80} className="card p-5">
-              <TemplateThumb kind={t.kind} />
+            <Reveal key={t.kind} delay={i * 80} className="card card-hover p-5">
+              <TemplateThumb kind={t.kind} accent={t.accent} soft={t.soft} />
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="text-[14px] font-bold">{t.name}</h3>
                 <span className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-soft">
@@ -425,7 +479,7 @@ export default function Home() {
           </Reveal>
 
           <div className="mt-8 grid gap-4 text-left sm:grid-cols-2">
-            <Reveal className="card p-6">
+            <Reveal className="card card-hover p-6">
               <p className="font-serif text-[20px] font-semibold">Builder</p>
               <p className="mt-1 text-[32px] font-semibold">$0</p>
               <p className="text-[12px] text-ink-soft">forever</p>
@@ -448,7 +502,7 @@ export default function Home() {
               </Link>
             </Reveal>
 
-            <Reveal delay={100} className="card p-6">
+            <Reveal delay={100} className="card card-hover p-6">
               <p className="font-serif text-[20px] font-semibold">Self-host</p>
               <p className="mt-1 text-[32px] font-semibold">$0</p>
               <p className="text-[12px] text-ink-soft">MIT license</p>
@@ -498,7 +552,7 @@ export default function Home() {
         </Reveal>
       </section>
 
-      <footer className="border-t border-line py-8">
+      <footer className="border-t border-line bg-paper-2/70 py-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-5 text-[12px] text-ink-soft">
           <span className="font-serif text-[15px] font-semibold text-ink">SmartCV</span>
           <span>MIT · Next.js + FastAPI + LangGraph</span>

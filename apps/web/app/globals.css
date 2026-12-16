@@ -17,6 +17,12 @@
   --color-warn-soft: #fbf3e2;
   --color-warn-line: #e5cf9f;
   --color-danger: #a92f27;
+
+  /* Elevation scale: resting, hover, active */
+  --shadow-card: 0 1px 2px rgb(27 26 22 / 0.04), 0 8px 20px -16px rgb(27 26 22 / 0.25);
+  --shadow-card-hover: 0 2px 4px rgb(27 26 22 / 0.05), 0 18px 32px -18px rgb(27 26 22 / 0.35);
+  --shadow-btn: 0 1px 2px rgb(27 26 22 / 0.08), 0 6px 14px -8px rgb(13 92 74 / 0.45);
+  --shadow-btn-hover: 0 2px 4px rgb(27 26 22 / 0.08), 0 10px 22px -8px rgb(13 92 74 / 0.55);
 }
 
 html {
@@ -53,6 +59,14 @@ body {
   background-size: 22px 22px;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Form primitives */
 @layer components {
 .field-label {
@@ -63,6 +77,11 @@ body {
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--color-ink-soft);
+  transition: color 0.15s ease;
+}
+
+label.field-label:has(+ .field-input:focus) {
+  color: var(--color-accent);
 }
 
 .field-input {
@@ -74,15 +93,20 @@ body {
   font-size: 13px;
   line-height: 1.45;
   color: var(--color-ink);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .field-input::placeholder {
   color: #a09b8e;
 }
 
+.field-input:hover:not(:focus) {
+  border-color: #cfc8b8;
+}
+
 .field-input:focus {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px rgb(13 92 74 / 0.12);
+  box-shadow: 0 0 0 3px rgb(13 92 74 / 0.14);
   outline: none;
 }
 
@@ -91,44 +115,79 @@ body {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  border: 1px solid transparent;
   border-radius: 10px;
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease-out;
 }
 
 .btn:disabled {
-  opacity: 0.55;
   cursor: not-allowed;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-primary {
   background: var(--color-accent);
   color: #fff;
+  box-shadow: var(--shadow-btn);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--color-accent-strong);
+  box-shadow: var(--shadow-btn-hover);
+  transform: scale(1.02);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary:disabled,
+.btn-dark:disabled {
+  background: var(--color-paper-2);
+  color: #8a857a;
+  box-shadow: none;
+  border: 1px solid var(--color-line);
 }
 
 .btn-dark {
   background: var(--color-ink);
   color: #fff;
+  box-shadow: 0 1px 2px rgb(27 26 22 / 0.1), 0 6px 14px -8px rgb(27 26 22 / 0.45);
 }
 
 .btn-dark:hover:not(:disabled) {
   background: #33312a;
+  box-shadow: 0 2px 4px rgb(27 26 22 / 0.1), 0 10px 22px -8px rgb(27 26 22 / 0.5);
+  transform: scale(1.02);
 }
 
 .btn-ghost {
   border: 1px solid var(--color-line);
   background: #fff;
   color: var(--color-ink);
+  box-shadow: 0 1px 2px rgb(27 26 22 / 0.03);
 }
 
 .btn-ghost:hover:not(:disabled) {
   background: var(--color-paper-2);
+  border-color: #cfc8b8;
+  box-shadow: 0 2px 4px rgb(27 26 22 / 0.05), 0 8px 16px -10px rgb(27 26 22 / 0.25);
+  transform: scale(1.02);
+}
+
+.btn-ghost:disabled {
+  opacity: 0.55;
 }
 
 .btn-quiet {
@@ -145,6 +204,25 @@ body {
   border: 1px solid var(--color-line);
   border-radius: 14px;
   background: #fff;
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.18s ease-out, transform 0.18s ease-out, border-color 0.18s ease-out;
+}
+
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: #d6cfc0;
+}
+
+.chip {
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--color-accent-line);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  box-shadow: 0 2px 8px -2px rgb(13 92 74 / 0.28);
 }
 
 .tab {
@@ -157,6 +235,7 @@ body {
   font-weight: 600;
   color: var(--color-ink-soft);
   white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .tab:hover {
@@ -168,6 +247,101 @@ body {
   background: var(--color-ink);
   color: #fff;
 }
+}
+
+/* Unified badge / pill */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+
+.badge-accent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent-line);
+}
+
+.badge-muted {
+  background: var(--color-paper-2);
+  color: var(--color-ink-soft);
+  border: 1px solid var(--color-line);
+}
+
+/* Subtle float for the hero preview */
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.hero-float {
+  animation: float-soft 6s ease-in-out infinite;
+}
+
+/* Autosave check pulse */
+@keyframes pop-check {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.4;
+  }
+  45% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.autosave-pop {
+  display: inline-flex;
+  animation: pop-check 0.45s ease-out;
+}
+
+/* Count-up pop for score numbers */
+.count-pop {
+  animation: pop-check 0.4s ease-out;
+}
+
+/* Soft highlight flash when matched/gap results arrive */
+@keyframes flash-in {
+  0% {
+    box-shadow: 0 0 0 0 rgb(138 90 18 / 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgb(138 90 18 / 0);
+  }
+}
+
+.flash-in {
+  animation: flash-in 0.7s ease-out;
+}
+
+/* Enabled-action cue on the tailor button */
+@keyframes ready-pulse {
+  0%,
+  100% {
+    box-shadow: 0 1px 2px rgb(27 26 22 / 0.08), 0 6px 14px -8px rgb(13 92 74 / 0.45);
+  }
+  50% {
+    box-shadow: 0 2px 4px rgb(27 26 22 / 0.08), 0 10px 22px -6px rgb(13 92 74 / 0.6);
+  }
+}
+
+.btn-ready {
+  animation: ready-pulse 2.2s ease-in-out infinite;
 }
 
 .avoid-break {
@@ -200,8 +374,24 @@ body {
   html {
     scroll-behavior: auto;
   }
-  .reveal.is-visible {
+  .reveal.is-visible,
+  .hero-float,
+  .autosave-pop,
+  .count-pop,
+  .flash-in,
+  .btn-ready {
     animation: none;
+  }
+  .card,
+  .btn,
+  .chip,
+  .field-input,
+  .tab {
+    transition: none;
+  }
+  .btn:hover:not(:disabled),
+  .card-hover:hover {
+    transform: none;
   }
 }
 

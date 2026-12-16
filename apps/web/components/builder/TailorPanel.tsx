@@ -1,7 +1,36 @@
 "use client";
 
 import { ArrowRight, Bot, Check, Link2, Loader2, ShieldAlert, Wand2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { AgentResult } from "@/lib/types";
+
+function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(0);
+
+  useEffect(() => {
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || typeof requestAnimationFrame === "undefined") {
+      setShown(value);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const duration = 450;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setShown(Math.round(value * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    setShown(0);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+
+  return <span className="inline-block tabular-nums">{shown}</span>;
+}
 
 export function TailorPanel({
   jd,
@@ -30,6 +59,8 @@ export function TailorPanel({
   onReview: () => void;
   hasKey: boolean;
 }) {
+  const ready = Boolean(jd.trim()) && busy !== "tailor";
+
   return (
     <div className="space-y-4">
       <div className="rounded-xl bg-ink p-4 text-white">
@@ -94,12 +125,18 @@ export function TailorPanel({
       <button
         type="button"
         onClick={onTailor}
-        disabled={busy === "tailor"}
-        className="btn btn-primary w-full py-3 text-[13.5px]"
+        disabled={busy === "tailor" || !jd.trim()}
+        className={`btn btn-primary w-full py-3 text-[13.5px] ${ready ? "btn-ready" : ""}`}
+        title={jd.trim() ? undefined : "Paste a job description first"}
       >
         {busy === "tailor" ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />}
         {busy === "tailor" ? "Agent is working…" : "Tailor my resume to this job"}
       </button>
+      {!jd.trim() && (
+        <p className="text-[11px] leading-snug text-ink-soft">
+          Paste a job description to turn this button on.
+        </p>
+      )}
 
       {busy === "tailor" && (
         <div className="space-y-2">
@@ -127,10 +164,13 @@ export function TailorPanel({
             </p>
           ))}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div
+            key={`${result.matched_keywords.length}-${result.missing_keywords.length}`}
+            className="grid grid-cols-2 gap-3"
+          >
             <div className="rounded-xl border border-accent-line bg-accent-soft/60 p-3">
               <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wide text-accent">
-                Matched ({result.matched_keywords.length})
+                Matched (<CountUp value={result.matched_keywords.length} />)
               </p>
               {result.matched_keywords.map((k) => (
                 <span key={k} className="mr-1 mb-1 inline-block rounded bg-white/70 px-1.5 py-0.5 text-[10.5px] text-accent">
@@ -139,9 +179,9 @@ export function TailorPanel({
               ))}
               {result.matched_keywords.length === 0 && <p className="text-[11px] text-ink-soft">None yet</p>}
             </div>
-            <div className="rounded-xl border border-warn-line bg-warn-soft p-3">
+            <div className="flash-in rounded-xl border border-warn-line bg-warn-soft p-3">
               <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wide text-warn">
-                Gaps ({result.missing_keywords.length})
+                Gaps (<CountUp value={result.missing_keywords.length} />)
               </p>
               {result.missing_keywords.map((k) => (
                 <span key={k} className="mr-1 mb-1 inline-block rounded bg-white/70 px-1.5 py-0.5 text-[10.5px] text-warn">
