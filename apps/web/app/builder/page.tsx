@@ -14,6 +14,8 @@ import {
   MessagesSquare,
   PenLine,
   Settings2,
+  Redo2,
+  Undo2,
   Upload,
   Wand2,
 } from "lucide-react";
@@ -127,6 +129,14 @@ export default function BuilderPage() {
   const [jdUrl, setJdUrl] = useState("");
   const [template, setTemplate] = useState<string>(DEFAULT_TEMPLATE_ID);
   const [design, setDesign] = useState<DesignSettings>(DEFAULT_DESIGN);
+
+  // Undo / redo history for resume, design and template.
+  type Snapshot = { resume: Resume; design: DesignSettings; template: string };
+  const [history, setHistory] = useState<Snapshot[]>(() => [
+    { resume: sampleResume(), design: DEFAULT_DESIGN, template: DEFAULT_TEMPLATE_ID },
+  ]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+  const skipHistoryRef = useRef(false);
   const [aiMessages, setAiMessages] = useState<AIBuilderMessage[]>([]);
   const [command, setCommand] = useState("");
   const [commandResult, setCommandResult] = useState<AICommandResult | null>(null);
@@ -271,6 +281,31 @@ export default function BuilderPage() {
       /* ignore */
     }
   }, [cover]);
+
+  // Record undo/redo snapshots whenever resume, design or template changes.
+  useEffect(() => {
+    if (skipHistoryRef.current) {
+      skipHistoryRef.current = false;
+      return;
+    }
+    setHistory((prev) => {
+      const last = prev[historyIndex];
+      if (
+        last &&
+        JSON.stringify(last.resume) === JSON.stringify(resume) &&
+        JSON.stringify(last.design) === JSON.stringify(design) &&
+        last.template === template
+      ) {
+        return prev;
+      }
+      const base = prev.slice(0, historyIndex + 1);
+      const next = [...base, { resume, design, template }];
+      const capped = next.length > 50 ? next.slice(next.length - 50) : next;
+      const newIdx = capped.length - 1;
+      setHistoryIndex(newIdx);
+      return capped;
+    });
+  }, [resume, design, template]);
 
   // Check whether the rendered resume exceeds one A4 page (297mm ~ 1123px).
   useEffect(() => {
@@ -642,6 +677,53 @@ export default function BuilderPage() {
       ).length,
     [result, decided],
   );
+
+  const canUndo = historyIndex > 0;
+  const canRedo = historyIndex < history.length - 1;
+
+  function undo() {
+    if (historyIndex <= 0) return;
+    const newIndex = historyIndex - 1;
+    const snap = history[newIndex];
+    skipHistoryRef.current = true;
+    setResume(snap.resume);
+    setDesign(snap.design);
+    setTemplate(snap.template);
+    setHistoryIndex(newIndex);
+  }
+
+  function redo() {
+    if (historyIndex >= history.length - 1) return;
+    const newIndex = historyIndex + 1;
+    const snap = history[newIndex];
+    skipHistoryRef.current = true;
+    setResume(snap.resume);
+    setDesign(snap.design);
+    setTemplate(snap.template);
+    setHistoryIndex(newIndex);
+  }
+
+  // Keyboard shortcuts for undo/redo.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if (key === "y" || (key === "z" && e.shiftKey)) {
+        e.preventDefault();
+        redo();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [historyIndex, history]);
 
   const runScore = useCallback(
     async (quiet = false) => {
@@ -1106,6 +1188,26 @@ export default function BuilderPage() {
         >
           <LayoutTemplate size={13} /> {getTemplate(template).name}
         </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={undo}
+            disabled={!canUndo}
+            className="btn btn-ghost px-2 py-1.5 text-[12px] disabled:opacity-40"
+            title="Undo (Ctrl+Z)"
+          >
+            <Undo2 size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={redo}
+            disabled={!canRedo}
+            className="btn btn-ghost px-2 py-1.5 text-[12px] disabled:opacity-40"
+            title="Redo (Ctrl+Y)"
+          >
+            <Redo2 size={14} />
+          </button>
+        </div>
         <div className="flex-1" />
         <span className="hidden items-center gap-1.5 text-[11.5px] text-ink-soft lg:flex">
           <span className={`h-2 w-2 rounded-full ${apiOnline ? "bg-accent" : "bg-warn"}`} />
