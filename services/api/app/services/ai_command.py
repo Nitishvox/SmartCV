@@ -18,6 +18,7 @@ from ..models import (
     AICommandAction, AICommandResult, DEFAULT_MODEL, DesignState, Resume,
 )
 from . import ats, safety
+from .groq_context import COMMAND_JD_CHARS, COMMAND_RESUME_CHARS, clip, invoke_with_retry
 
 SECTIONS = ("summary", "skills", "experience", "education", "projects", "certifications", "achievements")
 KINDS = SECTIONS + (
@@ -215,7 +216,7 @@ def _local_command(r: Resume, jd: str, command: str, design: DesignState) -> AIC
     sections = _sections_in(cmd)
 
     # ---------------------------------------------------------------- style
-    if re.search(r"\b(one|1)[- ]page\b|\bfit\b|\bcompact\b|\btight\b|\bshorter\b|\bless space\b|\bsqueeze\b", cmd):
+    if re.search(r"\b(one|1)[- ]page\b|\b(one|1)\s+page\b|\bfit\b|\bcompact\b|\btight\b|\bshorter\b|\bshorten\b|\breduce\b|\bfewer\b|\bless space\b|\bsqueeze\b|\boverleaf\b|\blatex\b", cmd):
         if design.density != "compact":
             actions.append(AICommandAction(kind="density", value="compact", label="Spacing: compact"))
     if re.search(r"\bmore space\b|\brelaxed\b|\bairy\b|\bspread out\b|\blooser\b", cmd):
@@ -497,26 +498,39 @@ def _groq_command(r: Resume, jd: str, command: str, design: DesignState, model: 
 
     profile = ats.extract_jd_profile(jd) if jd.strip() else {"title": "", "required": [], "preferred": []}
     _, matched, missing, _ = ats.match_score(r, jd) if jd.strip() else (0, [], [], [])
-    context = (
-        "CANDIDATE RESUME (visible content):\n" + ats.resume_text(r)[:8000] + "\n\n"
-        "ROLE INDEXES (for bullet actions):\n"
-        + "\n".join(f"{i}: {e.role or 'role'} at {e.company or 'company'} — {len(e.bullets)} bullet(s)"
-                    for i, e in enumerate(r.experience)) + "\n\n"
-        "PROJECT INDEXES (for bullet actions on projects):\n"
-        + "\n".join(f"{i}: {p.name or 'project'} — {len(p.bullets)} bullet(s)"
-                    for i, p in enumerate(r.projects)) + "\n\n"
-        "CURRENT DESIGN: order=" + ",".join(design.section_order)
-        + " hidden=" + (",".join(design.hidden_sections) or "none")
-        + " density=" + design.density + " font=" + design.font
-        + " heading=" + design.heading + " accent=" + design.accent + "\n\n"
-        "JOB TITLE: " + (profile["title"] or "not stated") + "\n"
-        "MATCHED KEYWORDS: " + ", ".join(matched) + "\n"
-        "MISSING KEYWORDS: " + ", ".join(missing) + "\n\n"
-        "JOB DESCRIPTION:\n" + (jd[:4000] or "none") + "\n\n"
-        "COMMAND: " + command[:600]
-    )
-    llm = ChatGroq(model=model or DEFAULT_MODEL, api_key=key, temperature=0.2, max_tokens=1200)
-    out = llm.invoke([SystemMessage(content=COMMAND_SYSTEM_PROMPT), HumanMessage(content=context)])
+    resume_text = ats.resume_text(r)
+
+    def messages_for(level: int) -> list:
+        scale = 1.0 if level == 0 else 0.5
+        resume_chars = max(1200, int(COMMAND_RESUME_CHARS * scale))
+        jd_chars = max(800, int(COMMAND_JD_CHARS * scale))
+        context = (
+            "CANDIDATE RESUME (visible content):\n" + clip(resume_text, resume_chars) + "\n\n"
+            "ROLE INDEXES (for bullet actions):\n"
+            + "\n".join(f"{i}: {e.role or 'role'} at {e.company or 'company'} — {len(e.bullets)} bullet(s)"
+                        for i, e in enumerate(r.experience)) + "\n\n"
+            "PROJECT INDEXES (for bullet actions on projects):\n"
+            + "\n".join(f"{i}: {p.name or 'project'} — {len(p.bullets)} bullet(s)"
+                        for i, p in enumerate(r.projects)) + "\n\n"
+            "CURRENT DESIGN: order=" + ",".join(design.section_order)
+            + " hidden=" + (",".join(design.hidden_sections) or "none")
+            + " density=" + design.density + " font=" + design.font
+            + " heading=" + design.heading + " accent=" + design.accent + "\n\n"
+            "JOB TITLE: " + (profile["title"] or "not stated") + "\n"
+            "MATCHED KEYWORDS: " + ", ".join(matched) + "\n"
+            "MISSING KEYWORDS: " + ", ".join(missing) + "\n\n"
+            "JOB DESCRIPTION:\n" + (clip(jd, jd_chars) or "none") + "\n\n"
+            "COMMAND: " + command[:600]
+        )
+        return [SystemMessage(content=COMMAND_SYSTEM_PROMPT), HumanMessage(content=context)]
+
+    def llm_for(level: int):
+        return ChatGroq(
+            model=model or DEFAULT_MODEL, api_key=key, temperature=0.2,
+            max_tokens=1000 if level == 0 else 600,
+        )
+
+    out = invoke_with_retry(llm_for, messages_for)
     text = getattr(out, "content", "")
     if not isinstance(text, str):
         text = str(text)

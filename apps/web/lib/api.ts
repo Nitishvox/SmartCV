@@ -59,7 +59,12 @@ export const api = {
 
   fetchJd: (url: string) => post<{ text: string }>("/api/fetch-jd", { url }),
 
-  exportLatex: (resume: Resume) => post<LatexExport>("/api/export-latex", { resume }),
+  exportLatex: (resume: Resume, design?: DesignSettings) =>
+    post<LatexExport>("/api/export-latex", {
+      resume,
+      density: design?.density ?? "normal",
+      hidden_sections: design?.hiddenSections ?? [],
+    }),
 
   /** Build a real A4 .pdf file on the server and return it as a blob. */
   exportPdf: async (payload: PdfPayload): Promise<{ blob: Blob; filename: string }> => {
@@ -77,11 +82,26 @@ export const api = {
     return { blob: await res.blob(), filename: match?.[1] ?? "smartcv-resume.pdf" };
   },
 
-  aiBuilder: (resume: Resume, jd: string, messages: AIBuilderMessage[], model: string, key?: string) =>
+  aiBuilder: (
+    resume: Resume,
+    jd: string,
+    messages: AIBuilderMessage[],
+    design: DesignSettings,
+    model: string,
+    key?: string,
+  ) =>
     post<AIBuilderResult>("/api/ai-builder", {
       resume,
       job_description: jd,
-      messages,
+      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+      design: {
+        section_order: design.sectionOrder,
+        hidden_sections: design.hiddenSections,
+        density: design.density,
+        font: design.font,
+        heading: design.heading,
+        accent: design.accent,
+      },
       model,
       groq_api_key: key || null,
     }),

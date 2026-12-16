@@ -4,6 +4,7 @@ from app.main import app
 from app.models import AIBuilderMessage, DEFAULT_MODEL, DesignState, Education, Experience, PdfRequest, Resume
 from app.services import ats, safety
 from app.services.ai_builder import chat_with_builder
+from app.services.groq_context import compact_messages
 from app.services.ai_command import _sanitize, _with_mechanical, run_command
 from app.services.cover_letter import write_cover_letter
 from app.services.import_parser import parse_resume_text
@@ -350,6 +351,64 @@ def test_api_ai_builder_endpoint(monkeypatch):
     assert data["reply"]
     assert data["mode"] == "local-fallback"
     assert data["questions"]
+
+
+def test_ai_builder_chat_proposes_one_page_actions_for_yes_no(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    messages = [
+        AIBuilderMessage(role="user", content="Make it fit one page and compact the Overleaf code")
+    ]
+    result = chat_with_builder(sample_resume(), PASTED_JD, messages, DEFAULT_MODEL, api_key=None)
+    assert result.mode == "local-fallback"
+    density = next(a for a in result.actions if a.kind == "density")
+    assert density.value == "compact"
+    assert "yes" in result.reply.lower()
+    assert result.questions == []
+
+
+def test_ai_builder_chat_keeps_coach_reply_when_no_actions(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    messages = [AIBuilderMessage(role="user", content="Which missing skills should I ask about?")]
+    result = chat_with_builder(sample_resume(), PASTED_JD, messages, DEFAULT_MODEL, api_key=None)
+    assert result.actions == []
+    assert result.questions
+
+
+def test_api_ai_builder_accepts_design_and_returns_actions(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    res = client.post("/api/ai-builder", json={
+        "resume": sample_resume().model_dump(),
+        "job_description": PASTED_JD,
+        "messages": [{"role": "user", "content": "make it one page"}],
+        "design": {"density": "normal"},
+    })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["actions"][0]["kind"] == "density"
+    assert data["actions"][0]["value"] == "compact"
+
+
+def test_groq_context_budget_keeps_newest_messages():
+    messages = [
+        AIBuilderMessage(role="user" if i % 2 == 0 else "assistant", content=f"message {i} " + "x" * 3000)
+        for i in range(12)
+    ]
+    kept = compact_messages(messages)
+    assert len(kept) <= 8
+    assert sum(len(m.content) for m in kept) <= 5000 + 200
+    assert kept[-1].content.startswith("message 11")
+
+
+def test_latex_export_compact_density_and_hidden_sections():
+    r = sample_resume()
+    tex = resume_to_latex(r, density="compact", hidden_sections=["summary"])
+    assert "[letterpaper,10pt]" in tex
+    assert "setlist[itemize]" in tex
+    assert r"\section{Summary}" not in tex
+    assert r"\section{Experience}" in tex
+    normal = resume_to_latex(r)
+    assert "[letterpaper,11pt]" in normal
+    assert "setlist[itemize]" not in normal
 
 
 def test_api_ai_builder_needs_jd():

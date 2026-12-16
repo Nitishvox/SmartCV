@@ -79,7 +79,8 @@ def ai_builder(req: AIBuilderRequest):
     if not (r.name.strip() or r.skills or r.experience or r.projects or r.certifications or r.achievements or r.customSections or r.summary.strip()):
         raise HTTPException(422, "Add or import a resume first — the AI Builder reads your resume.")
     messages = [m for m in req.messages if m.content.strip()][-16:]
-    return chat_with_builder(r, req.job_description, messages, req.model, req.groq_api_key)
+    return chat_with_builder(
+        r, req.job_description, messages, req.model, req.groq_api_key, req.design)
 
 
 @router.post("/ai-command", response_model=AICommandResult)
@@ -101,7 +102,7 @@ def export_latex(req: LatexRequest):
     r = req.resume
     if not (r.name.strip() or r.skills or r.experience or r.education or r.projects or r.certifications or r.achievements or r.customSections or r.summary.strip()):
         raise HTTPException(422, "Add your name, skills or a role before exporting LaTeX.")
-    tex = resume_to_latex(r)
+    tex = resume_to_latex(r, density=req.density, hidden_sections=req.hidden_sections)
     warnings: list[str] = []
     if not r.experience:
         warnings.append("No roles yet — the Experience section is empty.")

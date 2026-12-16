@@ -128,11 +128,16 @@ export interface LatexExport {
 export interface AIBuilderMessage {
   role: "user" | "assistant";
   content: string;
+  /** Reviewable edits proposed by this assistant message. */
+  actions?: AICommandAction[];
+  /** Undefined while the user has not answered yes or no. */
+  decided?: "accepted" | "rejected";
 }
 
 export interface AIBuilderResult {
   reply: string;
   questions: string[];
+  actions: AICommandAction[];
   mode: "groq" | "local-fallback";
   warnings: string[];
 }

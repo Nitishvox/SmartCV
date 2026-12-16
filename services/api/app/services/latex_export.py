@@ -143,9 +143,33 @@ def _filename(name: str) -> str:
     return f"{slug}-resume.tex" if slug else "smartcv-resume.tex"
 
 
-def resume_to_latex(r: Resume) -> str:
+def _compact_preamble(preamble: str) -> str:
+    """Tighter margins, font and list spacing so the resume fits fewer pages."""
+    return (
+        preamble.replace("[letterpaper,11pt]", "[letterpaper,10pt]")
+        .replace(r"\addtolength{\topmargin}{-0.6in}", r"\addtolength{\topmargin}{-0.75in}")
+        .replace(r"\addtolength{\textheight}{1.2in}", r"\addtolength{\textheight}{1.5in}")
+        .replace(r"\vspace{-4pt}\scshape\raggedright\large", r"\vspace{-7pt}\scshape\raggedright\large")
+        .replace(r"\titlerule \vspace{-5pt}", r"\titlerule \vspace{-8pt}")
+        .replace(r"{#1 \vspace{-2pt}}", r"{#1 \vspace{-3pt}}")
+        .replace(r"\end{tabular*}\vspace{-7pt}", r"\end{tabular*}\vspace{-10pt}")
+        .replace(r"\end{itemize}\vspace{-5pt}", r"\end{itemize}\vspace{-8pt}")
+        .replace(
+            r"\usepackage{enumitem}",
+            "\\usepackage{enumitem}\n\\setlist[itemize]{itemsep=-2pt, topsep=1pt, parsep=0pt}",
+        )
+    )
+
+
+def resume_to_latex(
+    r: Resume,
+    density: str = "normal",
+    hidden_sections: list[str] | None = None,
+) -> str:
     """Build a complete, compilable .tex document from a Resume."""
-    lines: list[str] = [PREAMBLE]
+    hidden = {s.strip().lower() for s in (hidden_sections or [])}
+    preamble = _compact_preamble(PREAMBLE) if density == "compact" else PREAMBLE
+    lines: list[str] = [preamble]
 
     # ---- Header
     name = escape_latex(r.name) or "Your Name"
@@ -168,20 +192,20 @@ def resume_to_latex(r: Resume) -> str:
     lines.append("")
 
     # ---- Summary
-    if r.summary.strip():
+    if r.summary.strip() and "summary" not in hidden:
         lines.append(r"\section{Summary}")
         lines.append(r"  \small{" + escape_latex(r.summary) + "}")
         lines.append("")
 
     # ---- Skills
     skills = [s.strip() for s in r.skills if s.strip()]
-    if skills:
+    if skills and "skills" not in hidden:
         lines.append(r"\section{Skills}")
         lines.append(r"  \small{" + ", ".join(escape_latex(s) for s in skills) + "}")
         lines.append("")
 
     # ---- Experience
-    if r.experience:
+    if r.experience and "experience" not in hidden:
         lines.append(r"\section{Experience}")
         lines.append(r"  \resumeSubHeadingListStart")
         for exp in r.experience:
@@ -204,7 +228,7 @@ def resume_to_latex(r: Resume) -> str:
         lines.append("")
 
     # ---- Projects
-    if r.projects:
+    if r.projects and "projects" not in hidden:
         lines.append(r"\section{Projects}")
         lines.append(r"  \resumeSubHeadingListStart")
         for proj in r.projects:
@@ -227,7 +251,7 @@ def resume_to_latex(r: Resume) -> str:
         lines.append("")
 
     # ---- Certifications
-    if r.certifications:
+    if r.certifications and "certifications" not in hidden:
         lines.append(r"\section{Certifications}")
         lines.append(r"  \resumeSubHeadingListStart")
         for cert in r.certifications:
@@ -243,7 +267,7 @@ def resume_to_latex(r: Resume) -> str:
         lines.append("")
 
     # ---- Achievements
-    if r.achievements:
+    if r.achievements and "achievements" not in hidden:
         lines.append(r"\section{Achievements}")
         lines.append(r"  \begin{itemize}")
         for a in r.achievements:
@@ -266,7 +290,7 @@ def resume_to_latex(r: Resume) -> str:
         lines.append("")
 
     # ---- Education
-    if r.education:
+    if r.education and "education" not in hidden:
         lines.append(r"\section{Education}")
         lines.append(r"  \resumeSubHeadingListStart")
         for edu in r.education:

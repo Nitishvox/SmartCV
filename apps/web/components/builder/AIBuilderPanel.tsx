@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, Loader2, MessageSquarePlus, Send, Trash2, User } from "lucide-react";
-import type { AIBuilderMessage } from "@/lib/types";
+import { Bot, Check, Loader2, MessageSquarePlus, Send, Trash2, User, X } from "lucide-react";
+import type { AIBuilderMessage, AICommandAction } from "@/lib/types";
 
 const STARTER =
   "Review my resume against this job description. Ask me questions about the work I did, the results I got, and the links I should add. Then give me draft descriptions.";
@@ -11,8 +11,27 @@ const PROMPT_CHIPS = [
   "I have more work experience to add",
   "Help me add links to my resume",
   "Give me stronger descriptions for my roles",
+  "Make it fit one page and compact the Overleaf code",
   "Which missing skills should I ask about?",
 ];
+
+function actionPreview(action: AICommandAction): string {
+  switch (action.kind) {
+    case "summary":
+    case "title":
+    case "bullet":
+      return action.text;
+    case "contact":
+      return `${action.field}: ${action.text}`;
+    case "skills":
+      return action.items.join(", ");
+    case "section_order":
+    case "hidden_sections":
+      return "";
+    default:
+      return action.value;
+  }
+}
 
 export function AIBuilderPanel({
   messages,
@@ -22,6 +41,8 @@ export function AIBuilderPanel({
   onSend,
   onClear,
   onGoToJd,
+  onApplyActions,
+  onRejectActions,
 }: {
   messages: AIBuilderMessage[];
   busy: boolean;
@@ -30,6 +51,8 @@ export function AIBuilderPanel({
   onSend: (text: string) => void;
   onClear: () => void;
   onGoToJd: () => void;
+  onApplyActions: (index: number) => void;
+  onRejectActions: (index: number) => void;
 }) {
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -49,11 +72,12 @@ export function AIBuilderPanel({
     <div className="space-y-4">
       <div className="rounded-xl bg-ink p-4 text-white">
         <p className="flex items-center gap-2 text-[13.5px] font-bold">
-          <Bot size={16} className="text-accent-line" /> AI Builder — ask, answer, get descriptions
+          <Bot size={16} className="text-accent-line" /> AI Builder — ask, answer, get edits
         </p>
         <p className="mt-1 text-[12px] leading-snug text-white/70">
           The agent reads your resume and the job description. It asks what work you have done,
-          which results you got and which links to show. Then it drafts descriptions from your answers.
+          drafts descriptions from your answers, and can change the builder for you: one-page fit,
+          compact Overleaf code, section order, spacing and more.
         </p>
         <p className="mt-2 text-[11px] text-white/55">
           {hasKey
@@ -79,7 +103,8 @@ export function AIBuilderPanel({
           <p className="mt-1 text-[11.5px] leading-snug text-ink-soft">
             The agent will list the missing job keywords, ask about the work behind them, and ask
             for links such as LinkedIn, GitHub or a portfolio. Answer in your own words; it turns
-            your answers into resume descriptions.
+            your answers into resume descriptions. You can also ask it to make edits; it asks yes
+            or no before anything changes.
           </p>
           <button
             type="button"
@@ -103,14 +128,73 @@ export function AIBuilderPanel({
                   <Bot size={13} />
                 </span>
               )}
-              <div
-                className={`max-w-[88%] whitespace-pre-wrap rounded-xl px-3 py-2 text-[12px] leading-relaxed ${
-                  message.role === "user"
-                    ? "bg-ink text-white"
-                    : "border border-line bg-paper text-ink"
-                }`}
-              >
-                {message.content}
+              <div className="min-w-0 max-w-[88%] space-y-1.5">
+                <div
+                  className={`whitespace-pre-wrap rounded-xl px-3 py-2 text-[12px] leading-relaxed ${
+                    message.role === "user"
+                      ? "bg-ink text-white"
+                      : "border border-line bg-paper text-ink"
+                  }`}
+                >
+                  {message.content}
+                </div>
+                {message.role === "assistant" && message.actions && message.actions.length > 0 && (
+                  <div className="rounded-xl border border-line bg-white p-2">
+                    <ul className="space-y-1">
+                      {message.actions.map((action, actionIndex) => {
+                        const detail = actionPreview(action);
+                        return (
+                          <li
+                            key={`${action.kind}-${actionIndex}`}
+                            className="rounded-md border border-line bg-paper px-2 py-1.5"
+                          >
+                            <p className="text-[11.5px] font-semibold text-ink">{action.label}</p>
+                            {detail && (
+                              <p className="mt-0.5 line-clamp-3 text-[11px] leading-snug text-ink-soft">
+                                {detail}
+                              </p>
+                            )}
+                            {action.flagged && action.notes.length > 0 && (
+                              <p className="mt-1 text-[10.5px] leading-snug text-warn">
+                                Check this: {action.notes[0]}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {message.decided ? (
+                      <p
+                        className={`mt-2 text-[11px] font-semibold ${
+                          message.decided === "accepted" ? "text-accent" : "text-ink-soft"
+                        }`}
+                      >
+                        {message.decided === "accepted"
+                          ? "Applied to your resume"
+                          : "Skipped — nothing changed"}
+                      </p>
+                    ) : (
+                      <div className="mt-2 flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onApplyActions(index)}
+                          disabled={busy}
+                          className="btn btn-primary flex-1 py-1.5 text-[12px]"
+                        >
+                          <Check size={13} /> Yes, apply {message.actions.length}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRejectActions(index)}
+                          disabled={busy}
+                          className="btn btn-ghost px-3 py-1.5 text-[12px]"
+                        >
+                          <X size={13} /> No, skip
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
               {message.role === "user" && (
                 <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-paper-2 text-ink-soft">
@@ -157,7 +241,7 @@ export function AIBuilderPanel({
               submit(input);
             }
           }}
-          placeholder="Example: I built an internal dashboard with React that cut weekly reporting time by 3 hours. My GitHub is github.com/me."
+          placeholder="Example: Make it one page. Or: I built an internal dashboard with React that cut weekly reporting time by 3 hours. My GitHub is github.com/me."
         />
         <div className="mt-2 flex items-center gap-2">
           <button
@@ -185,8 +269,8 @@ export function AIBuilderPanel({
 
       <p className="text-[10.5px] leading-snug text-ink-soft">
         The agent never invents metrics, tools or links. Every description comes from your resume
-        or from what you tell it. It only suggests text; you apply it in Content. Review every field
-        before you export.
+        or from what you tell it. Proposed edits wait for your yes; nothing changes before that.
+        Review every field before you export.
       </p>
     </div>
   );

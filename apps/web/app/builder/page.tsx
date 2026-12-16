@@ -178,9 +178,23 @@ export default function BuilderPage() {
         const parsedChat = JSON.parse(savedChat) as AIBuilderMessage[];
         if (Array.isArray(parsedChat)) {
           setAiMessages(
-            parsedChat.filter(
-              (m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string",
-            ),
+            parsedChat
+              .filter(
+                (m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string",
+              )
+              .map((m) => {
+                const actions = Array.isArray(m.actions)
+                  ? m.actions.filter((a) => a && typeof a === "object" && typeof a.kind === "string")
+                  : [];
+                return {
+                  role: m.role,
+                  content: m.content,
+                  ...(actions.length ? { actions } : {}),
+                  ...(m.decided === "accepted" || m.decided === "rejected"
+                    ? { decided: m.decided }
+                    : {}),
+                };
+              }),
           );
         }
       }
@@ -295,18 +309,77 @@ export default function BuilderPage() {
     }));
   }
 
+  // Apply every proposed action from one chat message (after the user says yes).
+  function applyChatActions(index: number) {
+    const message = aiMessages[index];
+    if (!message?.actions?.length || message.decided) return;
+    message.actions.forEach((action) => applyActionToState(action));
+    setAiMessages((prev) =>
+      prev.map((m, i) => (i === index ? { ...m, decided: "accepted" } : m)),
+    );
+    setError("");
+  }
+
+  function rejectChatActions(index: number) {
+    setAiMessages((prev) =>
+      prev.map((m, i) => (i === index ? { ...m, decided: "rejected" } : m)),
+    );
+  }
+
   async function sendAi(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
     if (!jd.trim()) {
       setError("Paste a job description first — the AI Builder starts from a target job.");
       return;
     }
-    const next: AIBuilderMessage[] = [...aiMessages, { role: "user", content: text }];
+
+    // Yes/No answers to the last assistant proposal apply or skip it.
+    const lastIndex = aiMessages.length - 1;
+    const last = aiMessages[lastIndex];
+    if (last && last.role === "assistant" && last.actions?.length && !last.decided) {
+      const yes = /^(y|yes|yeah|yep|ok|okay|sure|apply|do it|confirm|go ahead)\b/i.test(trimmed);
+      const no = /^(n|no|nope|skip|cancel|don'?t|reject|stop)\b/i.test(trimmed);
+      if (yes || no) {
+        const decided: "accepted" | "rejected" = yes ? "accepted" : "rejected";
+        const settled = aiMessages.map((m, i) => (i === lastIndex ? { ...m, decided } : m));
+        if (yes) {
+          last.actions.forEach((action) => applyActionToState(action));
+        }
+        setAiMessages([
+          ...settled,
+          { role: "user", content: trimmed },
+          {
+            role: "assistant",
+            content: yes
+              ? `Applied ${last.actions.length} edit(s) to your resume. Check the preview.`
+              : "Okay, I did not apply those edits.",
+          },
+        ]);
+        setError("");
+        return;
+      }
+    }
+
+    // A new request supersedes any proposal the user did not answer.
+    const base = aiMessages.map((m) =>
+      m.role === "assistant" && m.actions?.length && !m.decided
+        ? { ...m, decided: "rejected" as const }
+        : m,
+    );
+    const next: AIBuilderMessage[] = [...base, { role: "user", content: trimmed }];
     setAiMessages(next);
     setBusy("ai");
     setError("");
     try {
-      const res = await api.aiBuilder(resume, jd, next, model, groqKey || undefined);
-      setAiMessages([...next, { role: "assistant", content: res.reply }]);
+      const res = await api.aiBuilder(resume, jd, next, design, model, groqKey || undefined);
+      const actions = res.actions ?? [];
+      const assistant: AIBuilderMessage = {
+        role: "assistant",
+        content: res.reply,
+        ...(actions.length ? { actions } : {}),
+      };
+      setAiMessages([...next, assistant]);
     } catch (e) {
       setAiMessages(aiMessages);
       setError(errorMessage(e));
@@ -333,6 +406,11 @@ export default function BuilderPage() {
 
   // A command only proposes edits. Each one lands here, and only when you apply it.
   function applyAction(action: AICommandAction, index: number) {
+    applyActionToState(action);
+    setAppliedActions((a) => (a.includes(index) ? a : [...a, index]));
+  }
+
+  function applyActionToState(action: AICommandAction) {
     switch (action.kind) {
       case "summary":
         patch({ summary: action.text });
@@ -402,7 +480,6 @@ export default function BuilderPage() {
         setDesign((d) => ({ ...d, accent: action.value }));
         break;
     }
-    setAppliedActions((a) => (a.includes(index) ? a : [...a, index]));
   }
 
   function applyAllActions() {
@@ -614,7 +691,7 @@ export default function BuilderPage() {
     async (quiet = false) => {
       if (!quiet) setBusy("latex");
       try {
-        const res = await api.exportLatex(resume);
+        const res = await api.exportLatex(resume, design);
         setLatex(res);
         if (!quiet) setError("");
       } catch (e) {
@@ -623,7 +700,7 @@ export default function BuilderPage() {
         if (!quiet) setBusy(null);
       }
     },
-    [resume],
+    [resume, design],
   );
 
   // The Overleaf source regenerates quietly whenever the resume changes.
@@ -1254,6 +1331,8 @@ export default function BuilderPage() {
                 onSend={(text) => void sendAi(text)}
                 onClear={() => setAiMessages([])}
                 onGoToJd={() => setTab("tailor")}
+                onApplyActions={applyChatActions}
+                onRejectActions={rejectChatActions}
               />
             )}
 

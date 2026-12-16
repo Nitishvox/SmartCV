@@ -149,6 +149,7 @@ class AIBuilderRequest(BaseModel):
     resume: Resume
     job_description: str = ""
     messages: list[AIBuilderMessage] = Field(default_factory=list)
+    design: "DesignState" = Field(default_factory=lambda: DesignState())
     model: str = DEFAULT_MODEL
     groq_api_key: Optional[str] = None
 
@@ -156,6 +157,8 @@ class AIBuilderRequest(BaseModel):
 class AIBuilderResult(BaseModel):
     reply: str = ""
     questions: list[str] = Field(default_factory=list)
+    # Proposed edits from chat. Nothing is applied until the user says yes.
+    actions: list["AICommandAction"] = Field(default_factory=list)
     mode: str = "local-fallback"  # groq | local-fallback
     warnings: list[str] = Field(default_factory=list)
 
@@ -207,6 +210,9 @@ class AICommandResult(BaseModel):
 
 class LatexRequest(BaseModel):
     resume: Resume
+    # "compact" tightens the LaTeX spacing so the resume fits fewer pages.
+    density: str = "normal"  # compact | normal | relaxed
+    hidden_sections: list[str] = Field(default_factory=list)
 
 
 class PdfRequest(BaseModel):
@@ -240,3 +246,8 @@ class CoverLetterResult(BaseModel):
     text: str = ""
     mode: str = "local-fallback"  # groq | local-fallback
     warnings: list[str] = Field(default_factory=list)
+
+
+# Resolve forward references (AIBuilderRequest -> DesignState, etc.).
+AIBuilderRequest.model_rebuild()
+AIBuilderResult.model_rebuild()
