@@ -55,25 +55,8 @@ jobs:
           rm -rf /tmp/src/.git .git
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: services/api/requirements.txt
       - run: pip install -r requirements.txt
-      - name: Run tests
-        run: |
-          set +e
-          if [ -f _dbg2.py ]; then python _dbg2.py; echo "DBG2_EXIT=$?"; else echo "DBG2_MISSING"; exit 99; fi
-          pytest -q > /tmp/pytest.log 2>&1
-          EC=$?
-          echo "EXIT_CODE=$EC" >> /tmp/pytest.log
-          cat /tmp/pytest.log
-          if [ $EC -ne 0 ]; then
-            {
-              echo '## Pytest failure'
-              echo '```'
-              cat /tmp/pytest.log
-              echo '```'
-            } > /tmp/issue_body.txt
-          fi
-          echo "EC=$EC" > /tmp/ec.txt
-          exit $EC
+      - run: python -m pytest -q
