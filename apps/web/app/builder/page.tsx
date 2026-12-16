@@ -28,6 +28,7 @@ import { ImportPanel } from "@/components/builder/ImportPanel";
 import { OverleafPanel } from "@/components/builder/OverleafPanel";
 import { ScoresPanel } from "@/components/builder/ScoresPanel";
 import { SettingsPanel } from "@/components/builder/SettingsPanel";
+import { TabNav, type TabItem } from "@/components/builder/TabNav";
 import { TailorPanel } from "@/components/builder/TailorPanel";
 import { api } from "@/lib/api";
 import { emptyResume, normalizeResume, removeBulletAt, removeBulletAtProject, sampleResume, toggleBulletAt, toggleBulletAtProject, trimToOnePage } from "@/lib/resume";
@@ -84,17 +85,22 @@ type Busy =
   | "command"
   | null;
 
-const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: "content", label: "Content", icon: PenLine },
-  { id: "tailor", label: "Tailor", icon: Wand2 },
-  { id: "scores", label: "Scores", icon: Gauge },
-  { id: "cover", label: "Cover", icon: Mail },
-  { id: "import", label: "Import", icon: Upload },
-  { id: "design", label: "Design", icon: LayoutTemplate },
-  { id: "ai", label: "AI Builder", icon: MessagesSquare },
-  { id: "overleaf", label: "Overleaf", icon: FileCode2 },
-  { id: "settings", label: "Settings", icon: Settings2 },
+const TAB_ROWS: TabItem<Tab>[][] = [
+  [
+    { id: "content", label: "Content", icon: PenLine },
+    { id: "tailor", label: "Tailor", icon: Wand2 },
+    { id: "scores", label: "Scores", icon: Gauge },
+    { id: "cover", label: "Cover", icon: Mail },
+    { id: "import", label: "Import", icon: Upload },
+    { id: "design", label: "Design", icon: LayoutTemplate },
+  ],
+  [
+    { id: "ai", label: "AI Builder", icon: MessagesSquare },
+    { id: "overleaf", label: "Overleaf", icon: FileCode2 },
+    { id: "settings", label: "Settings", icon: Settings2 },
+  ],
 ];
+const TABS = TAB_ROWS.flat();
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -126,9 +132,6 @@ export default function BuilderPage() {
   const [commandResult, setCommandResult] = useState<AICommandResult | null>(null);
   const [appliedActions, setAppliedActions] = useState<number[]>([]);
   const [tab, setTab] = useState<Tab>("content");
-  const tabListRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
-  const [tabIndicator, setTabIndicator] = useState<{ left: number; width: number } | null>(null);
   const [showPreviewMobile, setShowPreviewMobile] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   const [overflows, setOverflows] = useState(false);
@@ -254,31 +257,6 @@ export default function BuilderPage() {
       /* ignore */
     }
   }, [cover]);
-
-  // Slide the active-tab pill and keep the selected tab in view in the strip.
-  useEffect(() => {
-    const list = tabListRef.current;
-    if (!list) return;
-    const update = () => {
-      const el = tabRefs.current[tab];
-      if (!el) return;
-      setTabIndicator({ left: el.offsetLeft, width: el.offsetWidth });
-      const smooth = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-      const start = el.offsetLeft;
-      const end = start + el.offsetWidth;
-      if (start < list.scrollLeft) list.scrollTo({ left: Math.max(0, start - 10), behavior: smooth });
-      else if (end > list.scrollLeft + list.clientWidth)
-        list.scrollTo({ left: end - list.clientWidth + 10, behavior: smooth });
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(list);
-    window.addEventListener("resize", update);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", update);
-    };
-  }, [tab]);
 
   // Check whether the rendered resume exceeds one A4 page (297mm ~ 1123px).
   useEffect(() => {
@@ -1104,44 +1082,13 @@ export default function BuilderPage() {
             }}
           />
 
-          <div
-            ref={tabListRef}
-            role="tablist"
-            aria-label="Builder sections"
-            className="no-scrollbar relative flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line px-3 py-2"
-          >
-            {tabIndicator && (
-              <span
-                aria-hidden
-                className="tab-indicator"
-                style={{ left: tabIndicator.left, width: tabIndicator.width }}
-              />
-            )}
-            {TABS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                ref={(el) => {
-                  tabRefs.current[id] = el;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className="tab shrink-0"
-              >
-                <Icon size={14} aria-hidden /> {label}
-                {id === "tailor" && pendingCount > 0 && (
-                  <span className="ml-0.5 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white">
-                    {pendingCount}
-                  </span>
-                )}
-              </button>
-            ))}
-            <span
-              aria-hidden
-              className="pointer-events-none sticky right-0 -ml-5 w-5 self-stretch bg-gradient-to-l from-white to-transparent"
-            />
-          </div>
+          <TabNav
+            rows={TAB_ROWS}
+            active={tab}
+            onChange={setTab}
+            label="Builder sections"
+            badges={{ tailor: pendingCount || undefined }}
+          />
 
           {error && (
             <p

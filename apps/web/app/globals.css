@@ -249,34 +249,34 @@ label.field-label:has(+ .field-input:focus) {
   box-shadow: 0 3px 10px -3px rgb(13 92 74 / 0.35);
 }
 
-/* Segmented tab control with a sliding active pill */
+/* Tab navigation: dark active pill, quiet inactive tabs */
 .tab {
   position: relative;
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border-radius: 9px;
-  padding: 6px 10px;
-  font-size: 12px;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1;
-  color: var(--color-ink-soft);
+  color: #4a4842;
   white-space: nowrap;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .tab svg {
-  color: #8a857a;
-  transition: color 0.16s ease;
+  color: #55524a;
+  transition: color 0.15s ease;
 }
 
-.tab:hover {
-  background: var(--color-paper-2);
+.tab:hover:not([aria-selected="true"]) {
+  background: rgb(27 26 22 / 0.06);
   color: var(--color-ink);
 }
 
-.tab:hover svg {
+.tab:hover:not([aria-selected="true"]) svg {
   color: var(--color-ink);
 }
 
@@ -285,19 +285,45 @@ label.field-label:has(+ .field-input:focus) {
 }
 
 .tab[aria-selected="true"] svg {
-  color: var(--color-accent-line);
+  color: #fff;
+}
+
+.tab-badge {
+  border-radius: 999px;
+  background: var(--color-accent);
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.tab[aria-selected="true"] .tab-badge {
+  background: #fff;
+  color: var(--color-ink);
 }
 
 .tab-indicator {
   position: absolute;
-  top: 0.5rem;
-  bottom: 0.5rem;
+  top: 0;
+  bottom: 0;
   z-index: 0;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--color-ink);
   box-shadow: 0 1px 2px rgb(27 26 22 / 0.12), 0 6px 14px -8px rgb(27 26 22 / 0.5);
   pointer-events: none;
   transition: left 0.2s ease-out, width 0.2s ease-out;
+  animation: tab-pill-in 0.16s ease-out;
+}
+
+@keyframes tab-pill-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 }
 
@@ -431,7 +457,8 @@ label.field-label:has(+ .field-input:focus) {
   .autosave-pop,
   .count-pop,
   .flash-in,
-  .btn-ready {
+  .btn-ready,
+  .tab-indicator {
     animation: none;
   }
   .card,
