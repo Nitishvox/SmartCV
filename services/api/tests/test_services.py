@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.models import AIBuilderMessage, DEFAULT_MODEL, DesignState, Education, Experience, PdfRequest, Resume
 from app.services import ats, safety
+from app.services.agent import _clean_import_resume
 from app.services.ai_builder import chat_with_builder
 from app.services.groq_context import compact_messages
 from app.services.ai_command import _sanitize, _with_mechanical, run_command
@@ -198,6 +199,39 @@ Figma, Design Systems, User Research, Prototyping
     assert "University of Texas" in r.education[0].school
     assert "Design" in r.education[0].field
     assert "Figma" in r.skills
+
+
+def test_clean_import_resume_dedupes_roles_education_and_skills():
+    from app.models import Certification, CustomSection, Project
+
+    r = _clean_import_resume(Resume(
+        name="  M. Nitish ",
+        skills=["Python", "python", "React", "Machine Learning", "a very long sentence that is not a skill"]
+        + [f"Skill {i}" for i in range(30)],
+        experience=[
+            Experience(role="Full Stack Intern", company="Acme", start="2025", end="2025",
+                       bullets=["Built APIs", "Built APIs"]),
+            Experience(role="full stack intern", company="acme", start="2025", end="2025",
+                       bullets=["Built APIs", "Fixed bugs"]),
+        ],
+        education=[
+            Education(school="State University", degree="B.Tech", field="CSE", start="2022", end="2026"),
+            Education(school="State University", degree="B.Tech", field="CSE", start="2022", end="2026"),
+        ],
+        projects=[Project(name="SmartCV", bullets=["Built a resume builder", "Built a resume builder"])],
+        certifications=[Certification(name="AWS Cloud"), Certification(name="aws cloud")],
+        customSections=[CustomSection(title="Languages", items=["English", "English", "Hindi"])],
+    ))
+    assert len(r.experience) == 1
+    assert r.experience[0].bullets == ["Built APIs", "Fixed bugs"]
+    assert len(r.education) == 1
+    assert len(r.projects) == 1
+    assert r.projects[0].bullets == ["Built a resume builder"]
+    assert len(r.certifications) == 1
+    assert len(r.skills) <= 20
+    assert "Python" in r.skills and "python" not in r.skills
+    assert r.customSections[0].items == ["English", "Hindi"]
+    assert r.name == "M. Nitish"
 
 
 def test_local_cover_letter_does_not_invent_missing_skills(monkeypatch):

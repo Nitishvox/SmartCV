@@ -36,12 +36,13 @@ export function ImportPanel({
           <FileText size={16} className="text-accent-line" /> Bring your existing resume
         </p>
         <p className="mt-1 text-[12px] leading-snug text-white/70">
-          Add a PDF or paste the text. The parser copies what it finds. Nothing is invented.
+          Add a PDF or paste the text. The importer fills your
+          resume in a clean, standard format. Facts only — nothing is invented.
         </p>
         <ol className="mt-3 space-y-1 text-[11px] text-white/60">
           <li>1. Add a PDF or paste your text.</li>
-          <li>2. Check the text in the box.</li>
-          <li>3. Import, then review every field.</li>
+          <li>2. Import into the builder.</li>
+          <li>3. Review every field in Content.</li>
         </ol>
       </div>
 

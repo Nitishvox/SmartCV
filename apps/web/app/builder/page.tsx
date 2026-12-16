@@ -818,14 +818,8 @@ export default function BuilderPage() {
       setResult(null);
       setLatex(null);
       setImportWarnings(result.warnings);
-      const roles = filled.experience.length;
-      const education = filled.education.length;
-      const skills = filled.skills.length;
-      const source = result.mode === "groq" ? "AI extraction" : "built-in parser";
-      setImportNote(
-        `Imported with ${source}: ${roles} role${roles === 1 ? "" : "s"}, ` +
-          `${education} education ${education === 1 ? "entry" : "entries"}, ${skills} skills. Check every field.`,
-      );
+      setImportNote("Imported — check every field in Content, then tailor it to a job.");
+      setTab("content");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -841,6 +835,7 @@ export default function BuilderPage() {
     try {
       const parsed = await api.parsePdf(file);
       setImportText(parsed.text);
+      await runImport(parsed.text);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
