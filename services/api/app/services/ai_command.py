@@ -72,7 +72,7 @@ Reply with JSON only, exactly this shape:
 Allowed actions (use only what the command asks for, max 6):
 {"kind":"summary","text":"<new summary>"}
 {"kind":"title","text":"<headline under the name>"}
-{"kind":"contact","field":"linkedin|email|phone|location","text":"<value>"}
+{"kind":"contact","field":"linkedin|github|website|email|phone|location","text":"<value>"}
 {"kind":"skills","items":["<skill>", "..."]}
 {"kind":"bullet","exp_index":<role index>,"project_index":<project index or -1>,"bullet_index":<index, or -1 to add>,"text":"<bullet>"}
 {"kind":"section_order","order":["summary","skills","experience","education","projects","certifications","achievements"]}
@@ -394,7 +394,7 @@ def _sanitize(raw_actions: list, r: Resume, design: DesignState) -> tuple[list[A
         elif kind == "contact":
             field = str(raw.get("field", "")).strip().lower()
             text = str(raw.get("text", "")).strip()[:300]
-            if field not in ("linkedin", "email", "phone", "location") or not text:
+            if field not in ("linkedin", "github", "website", "email", "phone", "location") or not text:
                 continue
             out.append(AICommandAction(kind="contact", field=field, text=text, label=f"Set {field}"))
         elif kind == "skills":

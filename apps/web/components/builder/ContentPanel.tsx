@@ -241,6 +241,47 @@ export function ContentPanel({
               onChange={(e) => onPatch({ linkedin: e.target.value })}
             />
           </div>
+          <div>
+            <label className="field-label" htmlFor="github">
+              GitHub
+            </label>
+            <input
+              id="github"
+              className="field-input"
+              value={resume.github}
+              onChange={(e) => onPatch({ github: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="website">
+              Website / portfolio
+            </label>
+            <input
+              id="website"
+              className="field-input"
+              value={resume.website}
+              onChange={(e) => onPatch({ website: e.target.value })}
+            />
+          </div>
+          <div className="col-span-2">
+            <label className="field-label" htmlFor="other-links">
+              Other links (one per line)
+            </label>
+            <textarea
+              id="other-links"
+              className="field-input"
+              rows={3}
+              value={(resume.links ?? []).join("\n")}
+              onChange={(e) =>
+                onPatch({
+                  links: e.target.value
+                    .split("\n")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+          </div>
         </div>
       </Group>
 

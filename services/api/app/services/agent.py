@@ -209,7 +209,7 @@ def build_graph():
 
 IMPORT_SYSTEM_PROMPT = """You convert raw resume text into a clean, complete resume in the best ATS-friendly format for SmartCV.
 Reply with JSON only, using exactly this shape:
-{"name":str,"title":str,"email":str,"phone":str,"location":str,"linkedin":str,"summary":str,"skills":[str],"experience":[{"role":str,"company":str,"location":str,"start":str,"end":str,"bullets":[str]}],"education":[{"school":str,"degree":str,"field":str,"start":str,"end":str,"notes":str}],"projects":[{"name":str,"link":str,"description":str,"bullets":[str]}],"certifications":[{"name":str,"issuer":str,"date":str,"link":str,"notes":str}],"achievements":[str],"customSections":[{"title":str,"items":[str],"hidden":false}]}
+{"name":str,"title":str,"email":str,"phone":str,"location":str,"linkedin":str,"github":str,"website":str,"links":[str],"summary":str,"skills":[str],"experience":[{"role":str,"company":str,"location":str,"start":str,"end":str,"bullets":[str]}],"education":[{"school":str,"degree":str,"field":str,"start":str,"end":str,"notes":str}],"projects":[{"name":str,"link":str,"description":str,"bullets":[str]}],"certifications":[{"name":str,"issuer":str,"date":str,"link":str,"notes":str}],"achievements":[str],"customSections":[{"title":str,"items":[str],"hidden":false}]}
 
 Rules:
 1. Copy every fact from the text: name, headline, contact details, links, summary, skills, experience, education, projects, certifications, achievements, and extra sections (for example Languages, Hobbies, Publications, Volunteer) as customSections. Never invent employers, dates, numbers, metrics, links, tools or skills.
@@ -412,6 +412,9 @@ def _clean_import_resume(r: Resume) -> Resume:
         "phone": _clean_text(r.phone)[:60],
         "location": _clean_text(r.location)[:80],
         "linkedin": _clean_text(r.linkedin)[:200],
+        "github": _clean_text(r.github)[:200],
+        "website": _clean_text(r.website)[:200],
+        "links": _dedupe_strings(r.links, 10),
         "summary": _clean_text(r.summary)[:1200],
         "skills": skills,
         "experience": experience,

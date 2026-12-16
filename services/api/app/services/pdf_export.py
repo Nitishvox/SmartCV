@@ -298,7 +298,7 @@ class _Story:
     # ---- header
     def _contact_line(self, light: bool = False) -> str:
         r = self.r
-        parts = [_clean(p) for p in (r.location, r.email, r.phone, r.linkedin) if p and p.strip()]
+        parts = [_clean(p) for p in (r.location, r.email, r.phone, r.linkedin, r.github, r.website, *(r.links or [])) if p and p.strip()]
         if not parts:
             return ""
         sep = "  |  " if self.layout == "latex" else "  \u00b7  "

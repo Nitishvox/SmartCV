@@ -157,7 +157,7 @@ function ContactLine({
   light?: boolean;
 }) {
   const r = ctx.r;
-  const parts = [r.location, r.email, r.phone, r.linkedin].filter((v) => v && v.trim());
+  const parts = [r.location, r.email, r.phone, r.linkedin, r.github, r.website, ...(r.links ?? [])].filter((v) => v && v.trim());
   if (parts.length === 0) return null;
   const sep = centered ? " | " : "  ·  ";
   return (

@@ -128,8 +128,8 @@ def _local_reply(resume: Resume, jd: str, messages: list[AIBuilderMessage]) -> A
         links = [link.rstrip(".,;:") for link in _LINK_RE.findall(last_user)]
         if links:
             lines.append(
-                "Links noted: " + ", ".join(links[:3]) + ". Add them in Content -> LinkedIn "
-                "(put your portfolio or GitHub link in the same field if you want it in the header)."
+                "Links noted: " + ", ".join(links[:3]) + ". Add them in Content -> Identity "
+                "(LinkedIn, GitHub, Website or Other links)."
             )
             lines.append("")
         lines.append("A few more questions to sharpen it:")

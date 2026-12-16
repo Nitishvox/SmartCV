@@ -70,6 +70,9 @@ export function normalizeResume(input: Partial<Resume> | null | undefined): Resu
     phone: base.phone ?? "",
     location: base.location ?? "",
     linkedin: base.linkedin ?? "",
+    github: base.github ?? "",
+    website: base.website ?? "",
+    links: Array.isArray(base.links) ? base.links.filter((s): s is string => typeof s === "string") : [],
     summary: base.summary ?? "",
     skills: Array.isArray(base.skills)
       ? base.skills.filter((s): s is string => typeof s === "string")
@@ -135,6 +138,9 @@ export function emptyResume(): Resume {
     phone: "",
     location: "",
     linkedin: "",
+    github: "",
+    website: "",
+    links: [],
     summary: "",
     skills: [],
     experience: [],

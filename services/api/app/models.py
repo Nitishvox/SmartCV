@@ -60,6 +60,9 @@ class Resume(BaseModel):
     phone: str = ""
     location: str = ""
     linkedin: str = ""
+    github: str = ""
+    website: str = ""
+    links: list[str] = Field(default_factory=list)
     summary: str = ""
     skills: list[str] = Field(default_factory=list)
     experience: list[Experience] = Field(default_factory=list)

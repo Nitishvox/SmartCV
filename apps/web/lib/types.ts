@@ -55,6 +55,9 @@ export interface Resume {
   phone: string;
   location: string;
   linkedin: string;
+  github: string;
+  website: string;
+  links: string[];
   summary: string;
   skills: string[];
   experience: Experience[];
@@ -195,6 +198,9 @@ export const SAMPLE_RESUME: Resume = {
   phone: "(555) 014-2200",
   location: "Austin, TX",
   linkedin: "linkedin.com/in/alexrivera",
+  github: "github.com/alexrivera",
+  website: "alexrivera.dev",
+  links: [],
   summary:
     "Backend engineer with 4 years building Python APIs and data pipelines for SaaS products. Comfortable owning services end to end, from database schema to deployment.",
   skills: ["Python", "FastAPI", "PostgreSQL", "Docker", "REST APIs", "Git", "SQL", "Redis"],

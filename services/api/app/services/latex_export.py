@@ -186,6 +186,13 @@ def resume_to_latex(
         contact.append(escape_latex(r.location))
     if r.linkedin.strip():
         contact.append(_link(r.linkedin, r.linkedin))
+    if r.github.strip():
+        contact.append(_link(r.github, r.github))
+    if r.website.strip():
+        contact.append(_link(r.website, r.website))
+    for link in (r.links or []):
+        if link.strip():
+            contact.append(_link(link, link))
     if contact:
         lines.append(r"    \small " + r" $|$ ".join(contact))
     lines.append(r"\end{center}")

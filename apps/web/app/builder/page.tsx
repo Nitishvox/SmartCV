@@ -454,7 +454,7 @@ export default function BuilderPage() {
         patch({ title: action.text });
         break;
       case "contact":
-        if (["linkedin", "email", "phone", "location"].includes(action.field)) {
+        if (["linkedin", "github", "website", "email", "phone", "location"].includes(action.field)) {
           patch({ [action.field]: action.text } as Partial<Resume>);
         }
         break;

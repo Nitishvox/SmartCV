@@ -12,6 +12,8 @@ from . import ats
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 PHONE_RE = re.compile(r"(?:\+?\d[\d\s().-]{7,}\d)")
 LINKEDIN_RE = re.compile(r"(?:https?://)?(?:www\.)?linkedin\.com/in/[\w\-%.]+", re.I)
+GITHUB_RE = re.compile(r"(?:https?://)?(?:www\.)?github\.com/[A-Za-z0-9_.-]+", re.I)
+URL_RE = re.compile(r"https?://[^\s,)]+", re.I)
 LOCATION_RE = re.compile(r"\b([A-Z][A-Za-z .'-]+,\s*(?:[A-Z]{2}|[A-Z][A-Za-z .'-]+))\b")
 DATE_RANGE_RE = re.compile(
     r"(?i)((?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{4}|\d{1,2}/\d{4}|\d{4})"
@@ -565,6 +567,17 @@ def parse_resume_text(text: str) -> Resume:
     name, title = _name_title(preamble, text)
     email, phone, linkedin = _contact(text)
     location = _location("\n".join(preamble)) or _location(text)
+    github_match = GITHUB_RE.search(text)
+    github = github_match.group(0) if github_match else ""
+    extra_links: list[str] = []
+    for match in URL_RE.finditer(text):
+        url = match.group(0).rstrip(".")
+        low = url.lower()
+        if "linkedin.com" in low or "github.com" in low:
+            continue
+        if url not in extra_links:
+            extra_links.append(url)
+    extra_links = extra_links[:10]
     # Custom sections from non-standard headings (publications, languages, etc.).
     custom_sections: list[CustomSection] = []
     for heading, sec_lines in other_sections.items():
@@ -581,6 +594,9 @@ def parse_resume_text(text: str) -> Resume:
         phone=phone,
         location=location,
         linkedin=linkedin,
+        github=github,
+        website="",
+        links=extra_links,
         summary=_summary(sections.get("summary", []), preamble),
         skills=_skills(sections.get("skills", []), text),
         experience=_experience(sections.get("experience", []), text),
